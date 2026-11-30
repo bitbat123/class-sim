@@ -380,3 +380,61 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .save-slot-wrap { display: flex; flex-direction: column; }
 .save-slot-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: rgba(139,92,246,0.15); border: 1px solid #8b5cf6; border-radius: 9px; padding: 8px 11px; font-size: 13px; }
+
+/* ============================================================
+   全局表单控件兜底样式（暗色主题）
+   ============================================================ */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+select,
+textarea {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 8px;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color .14s ease, box-shadow .14s ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):focus,
+select:focus,
+textarea:focus {
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+}
+
+input::placeholder, textarea::placeholder { color: #64748b; }
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%2394a3b8' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  cursor: pointer;
+}
+
+select option { background: #0f172a; color: #e2e8f0; }
+
+input:disabled, select:disabled, textarea:disabled, button:disabled {
+  opacity: 0.45; cursor: not-allowed; filter: none;
+}
+
+button:not([class]) {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 8px;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+button:not([class]):hover:not(:disabled) { border-color: #8b5cf6; }
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; }
