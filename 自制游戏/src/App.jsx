@@ -13,8 +13,9 @@ import { callAuth, getToken } from './cloud.js';
  */
 
 const TABS = [
-  { id: 'build', name: '🛠 制作游戏', adminOnly: true },
+  { id: 'build', name: '🛠 制作游戏', adminOnly: false },
   { id: 'browse', name: '🎮 游戏库', adminOnly: false },
+  { id: 'review', name: '⚖️ 待审核', adminOnly: true },
 ];
 
 const STARTER_HTML = `<!DOCTYPE html>
@@ -129,15 +130,94 @@ export default function App() {
       </header>
 
       {tab === 'build' && (
-        isAdmin
-          ? <BuildView onPlay={(slug) => go(`play/${slug}`)} onBrowse={() => go('browse')} />
-          : <NoPerm />
+        <BuildView onPlay={(slug) => go(`play/${slug}`)} onBrowse={() => go('browse')} />
       )}
 
       {tab === 'browse' && (
-        <BrowseView onPlay={(slug) => go(`play/${slug}`)} canBuild={isAdmin} onBuild={() => go('build')} />
+        <BrowseView onPlay={(slug) => go(`play/${slug}`)} canBuild={true} onBuild={() => go('build')} />
+      )}
+
+      {tab === 'review' && isAdmin && (
+        <ReviewView />
       )}
     </div>
+  );
+}
+
+/* ---------------- 待审核 ---------------- */
+function ReviewView() {
+  const [list, setList] = useState([]);
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState(null);
+
+  const load = async () => {
+    const r = await callAuth('gamePending', {});
+    if (r.ok) setList(r.games || []);
+    else setMsg({ type: 'err', text: r.message });
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const decide = async (slug, decision) => {
+    setBusy(true);
+    try {
+      const r = await callAuth('gameReview', { slug, decision });
+      if (r.ok) {
+        setMsg({ type: 'ok', text: `${slug} → ${decision === 'approved' ? '已通过' : '已拒绝'}` });
+        load();
+      } else {
+        setMsg({ type: 'err', text: r.message });
+      }
+    } finally { setBusy(false); }
+  };
+
+  const open = async (slug) => {
+    if (opened && opened.slug === slug) { setOpened(null); return; }
+    const r = await callAuth('gameGet', { slug });
+    if (r.ok) setOpened(r.game);
+    else setMsg({ type: 'err', text: r.message });
+  };
+
+  return (
+    <section className="cg-panel">
+      <div className="cg-panel-head">
+        <h2>⚖️ 待审核的游戏（{list.length}）</h2>
+        <button className="cg-btn" onClick={load} type="button">刷新</button>
+      </div>
+      {msg && <div className={msg.type === 'ok' ? 'cg-ok' : 'cg-err'}>{msg.text}</div>}
+      {list.length === 0 && <p className="muted">没有待审核的游戏。</p>}
+
+      <div className="cg-mini-list">
+        {list.map((g) => (
+          <div key={g.slug} className="cg-mini" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span className="cg-mini-icon">{g.icon}</span>
+              <div className="cg-mini-body">
+                <b>{g.title}</b>
+                <span className="muted small">by {g.author} · #{g.slug}</span>
+                {g.description && <span className="muted small">{g.description}</span>}
+              </div>
+              <div className="cg-mini-actions">
+                <button className="cg-btn tiny" onClick={() => open(g.slug)} type="button">
+                  {opened?.slug === g.slug ? '收起' : '看看'}
+                </button>
+                <button className="cg-btn tiny" onClick={() => decide(g.slug, 'approved')} disabled={busy} type="button">通过</button>
+                <button className="cg-btn tiny danger" onClick={() => decide(g.slug, 'rejected')} disabled={busy} type="button">拒绝</button>
+              </div>
+            </div>
+            {opened?.slug === g.slug && (
+              <iframe
+                title={`preview-${g.slug}`}
+                sandbox="allow-scripts allow-forms allow-modals allow-popups"
+                srcDoc={opened.html}
+                style={{ width: '100%', height: 420, border: '1px solid rgba(148,163,184,.25)', borderRadius: 10, background: '#fff' }}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -167,7 +247,7 @@ function BuildView({ onPlay, onBrowse }) {
 
   const load = async () => {
     setLoadErr(null);
-    const r = await callAuth('gameList', {});
+    const r = await callAuth('gameMine', {});
     if (r.ok) setList(r.games || []);
     else setLoadErr(r.message);
   };
@@ -322,7 +402,11 @@ function BuildView({ onPlay, onBrowse }) {
               <div className="cg-mini-body">
                 <b>{g.title}</b>
                 <span className="muted small">
-                  #{g.slug} · {g.plays} 次游玩{g.published ? '' : ' · 未发布'}
+                  #{g.slug} · {g.plays} 次游玩
+                  {!g.published && ' · 草稿'}
+                  {g.published && g.review === 'pending' && ' · ⏳ 待审核'}
+                  {g.published && g.review === 'approved' && ' · ✅ 已上架'}
+                  {g.published && g.review === 'rejected' && ' · ❌ 被拒绝'}
                 </span>
               </div>
               <div className="cg-mini-actions">
