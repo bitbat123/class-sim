@@ -112,7 +112,7 @@ export default function App() {
 
       // 2. 调模型
       const r = await callAi('chat', {
-        model: model.model || model.id,
+        model: model.id,
         effort: model.effort,
         input: text,
       });
