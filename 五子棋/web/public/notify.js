@@ -23,27 +23,28 @@
     const st = document.createElement('style');
     st.id = 'dsh-chat-style';
     st.textContent = [
-      '#dsh-chat-btn{position:fixed;right:18px;bottom:18px;z-index:2147483000;display:flex;align-items:center;gap:7px;',
-      'padding:10px 15px;border-radius:999px;text-decoration:none;background:linear-gradient(135deg,#06b6d4,#8b5cf6);',
-      "color:#fff;font:600 14px/1 'Segoe UI','Microsoft YaHei',system-ui,sans-serif;box-shadow:0 6px 20px rgba(6,182,212,.45);",
-      'transition:transform .15s ease}',
-      '#dsh-chat-btn:hover{transform:translateY(-2px)}',
-      '#dsh-chat-btn .dsh-ico{font-size:16px}',
-      '#dsh-chat-dot{position:absolute;top:-7px;right:-7px;min-width:21px;height:21px;padding:0 6px;display:grid;place-items:center;',
-      'background:#ef4444;color:#fff;border-radius:999px;font-size:11px;font-weight:700;line-height:1;border:2px solid #0b1020}',
+      /* 右下角聊天按钮：加大、加亮、上移，避免遮挡页面内容 */
+      '#dsh-chat-btn{position:fixed;right:22px;bottom:22px;z-index:2147483000;display:flex;align-items:center;gap:8px;',
+      'padding:13px 20px;border-radius:999px;text-decoration:none;background:linear-gradient(135deg,#06b6d4,#8b5cf6);',
+      "color:#fff;font:700 15px/1 'Segoe UI','Microsoft YaHei',system-ui,sans-serif;box-shadow:0 8px 26px rgba(6,182,212,.55),0 0 0 1px rgba(255,255,255,.12) inset;",
+      'transition:transform .15s ease,box-shadow .15s ease;letter-spacing:.3px}',
+      '#dsh-chat-btn:hover{transform:translateY(-3px);box-shadow:0 12px 34px rgba(139,92,246,.7)}',
+      '#dsh-chat-btn .dsh-ico{font-size:19px}',
+      '#dsh-chat-dot{position:absolute;top:-8px;right:-8px;min-width:24px;height:24px;padding:0 7px;display:grid;place-items:center;',
+      'background:#ef4444;color:#fff;border-radius:999px;font-size:12px;font-weight:800;line-height:1;border:2px solid #0b1020;box-shadow:0 2px 8px rgba(239,68,68,.6)}',
       '#dsh-chat-dot[hidden]{display:none}',
       '#dsh-chat-btn.has-unread{animation:dshPulse 1.6s ease-in-out infinite}',
-      '@keyframes dshPulse{0%,100%{box-shadow:0 6px 20px rgba(6,182,212,.45)}50%{box-shadow:0 6px 28px rgba(239,68,68,.8)}}',
+      '@keyframes dshPulse{0%,100%{box-shadow:0 8px 26px rgba(6,182,212,.55)}50%{box-shadow:0 10px 34px rgba(239,68,68,.9)}}',
+      /* 顶部横幅 */
       '#dsh-chat-banner{position:fixed;top:0;left:0;right:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;gap:10px;',
-      "padding:10px 18px;background:linear-gradient(90deg,#7c3aed,#0ea5e9);color:#fff;font:600 14px/1.4 'Segoe UI','Microsoft YaHei',system-ui,sans-serif;",
+      "padding:11px 18px;background:linear-gradient(90deg,#7c3aed,#0ea5e9);color:#fff;font:700 14px/1.4 'Segoe UI','Microsoft YaHei',system-ui,sans-serif;",
       'cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.45);transform:translateY(-100%);transition:transform .28s ease}',
       '#dsh-chat-banner.show{transform:none}',
-      '#dsh-chat-banner .dsh-badge{background:#ef4444;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px}',
+      '#dsh-chat-banner .dsh-badge{background:#ef4444;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:800}',
       '#dsh-chat-banner .dsh-x{background:transparent;border:none;color:#fff;opacity:.8;font-size:18px;cursor:pointer;line-height:1}',
     ].join('');
     document.head.appendChild(st);
   }
-
 
   // ---------- 顶部横幅：收到新消息时从上方滑下 ----------
   let bannerTimer = null;
@@ -168,11 +169,16 @@
       btn.style.display = 'none';
       return;
     }
+    // 已经在聊天页里就不要再显示按钮（会挡住右下角发送键）
+    if (location.pathname.indexOf('/chat/') >= 0) {
+      btn.style.display = 'none';
+      return;
+    }
     btn.style.display = 'flex';
-    // 游戏页右下角已有「语言说明 / API」浮钮，聊天按钮上移避免重叠
+    // 右下角有其它浮钮时上移，避免重叠
     try {
       if (document.querySelector('.docs-fab')) {
-        btn.style.bottom = '84px';
+        btn.style.bottom = '92px';
       }
     } catch (e) { /* 忽略 */ }
     poll();

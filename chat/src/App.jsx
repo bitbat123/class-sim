@@ -89,7 +89,8 @@ export default function App() {
     if (!me) return;
     const f = await callAuth('friendList', {});
     if (f.ok) {
-      setConvs((c) => ({ ...c, friends: f.friends || [] }));
+      // visible = 实际能聊天的人（管理员 + 真好友）
+      setConvs((c) => ({ ...c, friends: f.visible || f.friends || [] }));
       setPending({ incoming: f.incoming || [], outgoing: f.outgoing || [] });
     }
     const g = await callAuth('groupList', {});
@@ -290,9 +291,9 @@ export default function App() {
             </>
           )}
 
-          <div className="wx-group-title">私聊（{convs.friends.length}）</div>
+          <div className="wx-group-title">私聊 / 联系人（{convs.friends.length}）</div>
           {convs.friends.length === 0 && (
-            <div className="wx-empty-hint">还没有好友，点上面「＋ 加好友」</div>
+            <div className="wx-empty-hint">还没有联系人，点上面「＋ 加好友」</div>
           )}
           {convs.friends.map((u) => (
             <button
