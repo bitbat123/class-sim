@@ -295,6 +295,17 @@ export function makeHost(m, playerId) {
       const [a, b] = args;
       return Math.abs(a.first - b.first) + Math.abs(a.second - b.second);
     },
+    // 某格到最近存活敌人的曼哈顿距离；没有敌人时返回 999
+    enemy_dist: (args) => {
+      const p = args[0];
+      let best = 999;
+      for (const e of m.enemies) {
+        if (!e.alive) continue;
+        const d = Math.abs(e.x - p.first) + Math.abs(e.y - p.second);
+        if (d < best) best = d;
+      }
+      return best;
+    },
     // 某格是否在现有炸弹的爆炸范围内（与 step() 的爆炸规则一致）
     in_danger: (args) => inDanger(m, args[0].first, args[0].second),
     // 是否存在一个可走的相邻格，并且这个格子不在爆炸范围内

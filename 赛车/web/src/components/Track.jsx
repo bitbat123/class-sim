@@ -1,8 +1,8 @@
 import React from 'react';
 
-const SCALE = 0.055;   // 世界单位 → 像素
+const SCALE = 0.026;   // 世界单位 → 像素（赛道变弯后需要更大视野）
 const H = 640;         // 画布高度
-const W = 360;         // 画布宽度
+const W = 420;         // 画布宽度
 const MID = W / 2;
 
 /** 赛车画面：把赛道（中心线 + 边界）与两辆车画成 2D 俯视图 */

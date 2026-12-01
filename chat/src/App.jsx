@@ -145,9 +145,14 @@ export default function App() {
   }, [messages.length]);
 
   useEffect(() => {
-    if (window.DSHChat) window.DSHChat.setUnread(0);
+    // 进聊天页就把未读清零，并把 lastId 同步出去，避免主页继续累加
+    try {
+      localStorage.setItem('dshChatUnread', '0');
+      const last = messages[messages.length - 1];
+      if (last) localStorage.setItem('dshChatLastId', String(last.id));
+    } catch (e) { /* 忽略 */ }
     document.title = '聊天室 · 中预三班';
-  }, [messages.length]);
+  }, [messages]);
 
   const send = async () => {
     if ((!body.trim() && !attachments.length) || sending) return;

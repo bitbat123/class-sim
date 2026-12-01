@@ -15,9 +15,9 @@ export const MAX_TICKS = 1800;     // 最多模拟帧数（约 30 秒）
 export const MAX_SPEED = 26;       // 每帧最大前进位移
 export const ACCEL = 0.09;         // 油门加速度（每帧速度增量）
 export const DRAG = 0.012;         // 速度自然衰减系数
-export const STEER_RATE = 1.9;     // 横向速度上限（每帧位移）
+export const STEER_RATE = 12;     // 横向速度上限（每帧位移）——赛道变弯后必须提高转向权限
 export const OFFTRACK_SLOW = 0.55; // 出界后速度保留比例（每帧）
-export const LATERAL_DAMP = 0.82;  // 横向速度衰减
+export const LATERAL_DAMP = 0.90;  // 横向速度衰减
 
 /** 用固定种子生成跑道：中心线横向偏移随进度平滑变化 */
 export function buildTrack(seed) {
@@ -28,16 +28,39 @@ export function buildTrack(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const SEGS = 8;
-  const base = [];
-  for (let i = 0; i <= SEGS; i++) base.push((rnd() * 2 - 1) * (TRACK_W * 0.42));
+
+  // 三层正弦叠加，产生连续的 S 弯。
+  // 幅度按「车能跟得上」来定：所需横向速度 = A·2πk/LEN·speed
+  // 若超过 STEER_RATE，弯就成了必然冲出赛道的死弯，所以高频分量必须很小。
+  const k1 = 1 + Math.floor(rnd() * 2);       // 1–2 个大 S
+  const k2 = 4 + Math.floor(rnd() * 3);       // 4–6 个中弯
+  const k3 = 9 + Math.floor(rnd() * 4);       // 9–12 个细弯
+  const p1 = rnd() * Math.PI * 2;
+  const p2 = rnd() * Math.PI * 2;
+  const p3 = rnd() * Math.PI * 2;
+
+  const A1 = TRACK_W * 0.78;   // ≈187：主弯，左右大幅摆动
+  const A2 = TRACK_W * 0.11;   // ≈26：中弯
+  const A3 = TRACK_W * 0.03;   // ≈7：细节
+
+  // 缓入缓出：起终点各留 12% 平滑过渡。
+  // 不能用 sin^0.35 这类幂函数——端点导数为无穷，起点附近需求横向速度会爆掉。
+  const RAMP = 0.12;
+  const smooth = (v) => v * v * (3 - 2 * v);
+  const ease = (t) => {
+    if (t < RAMP) return smooth(t / RAMP);
+    if (t > 1 - RAMP) return smooth((1 - t) / RAMP);
+    return 1;
+  };
 
   const centerAt = (progress) => {
-    const t = Math.max(0, Math.min(1, progress)) * SEGS;
-    const i = Math.min(SEGS - 1, Math.floor(t));
-    const f = t - i;
-    const s = (1 - Math.cos(f * Math.PI)) / 2;
-    return base[i] * (1 - s) + base[i + 1] * s;
+    const t = Math.max(0, Math.min(1, progress));
+    const e = ease(t);
+    const v =
+      A1 * Math.sin(2 * Math.PI * k1 * t + p1) +
+      A2 * Math.sin(2 * Math.PI * k2 * t + p2) +
+      A3 * Math.sin(2 * Math.PI * k3 * t + p3);
+    return v * e;
   };
   return { seed, centerAt, width: TRACK_W, length: TRACK_LEN };
 }
@@ -240,8 +263,8 @@ export function snapshot(race) {
       length: race.track.length,
       width: race.track.width,
       seed: race.track.seed,
-      samples: Array.from({ length: 61 }, (_, i) => {
-        const p = i / 60;
+      samples: Array.from({ length: 201 }, (_, i) => {
+        const p = i / 200;
         return [Math.round(race.track.centerAt(p) * 10) / 10, Math.round(p * 1000) / 1000];
       }),
     },

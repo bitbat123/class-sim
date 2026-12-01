@@ -216,3 +216,79 @@ button:not([class]):hover:not(:disabled) { border-color: #8b5cf6; }
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 input[type="number"] { -moz-appearance: textfield; }
+/* ============================================================
+   五子棋棋盘
+   原来 .gb / .gcell / .stone 三个类完全没有样式，
+   导致 15×15 格子塌成一条线，棋盘显示不出来。
+   ============================================================ */
+.gb-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.board-title {
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.gb {
+  display: grid;
+  background: #d9a86c;
+  border: 2px solid #8b5e2f;
+  border-radius: 6px;
+  padding: 0;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.gcell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 网格线用背景渐变画，不用额外元素 */
+  background-image:
+    linear-gradient(to right, rgba(90, 58, 22, 0.45) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(90, 58, 22, 0.45) 1px, transparent 1px);
+  background-position: center center;
+  cursor: default;
+}
+
+.gcell.last::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 2px solid #ef4444;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.gcell.win {
+  background-color: rgba(251, 191, 36, 0.55);
+}
+
+.stone {
+  width: 76%;
+  height: 76%;
+  border-radius: 50%;
+  display: block;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+
+.gcell.black .stone {
+  background: radial-gradient(circle at 32% 30%, #6b7280, #0b1120 72%);
+}
+
+.gcell.white .stone {
+  background: radial-gradient(circle at 32% 30%, #ffffff, #cbd5e1 78%);
+}
+
+.star {
+  width: 22%;
+  height: 22%;
+  border-radius: 50%;
+  background: #5a3a16;
+  display: block;
+}

@@ -166,16 +166,23 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
 
   // ---------------- 语法分析 ----------------
   class Parser {
-    constructor(toks) { this.toks = toks; this.p = 0; }
+    constructor(toks) { this.toks = toks; this.p = 0; this.prev = null; }
     peek(o = 0) { return this.toks[Math.min(this.p + o, this.toks.length - 1)]; }
-    next() { return this.toks[this.p++]; }
+    next() { const t = this.toks[this.p++]; this.prev = t; return t; }
     isOp(v, o = 0) { const t = this.peek(o); return t.t === 'op' && t.v === v; }
     isKw(v, o = 0) { const t = this.peek(o); return t.t === 'kw' && t.v === v; }
     accept(v) { if (this.isOp(v)) { this.p++; return true; } return false; }
     acceptKw(v) { if (this.isKw(v)) { this.p++; return true; } return false; }
     fail(msg, tok = this.peek()) { throw new DialectError(msg, tok.line); }
     expectOp(v) {
-      if (!this.isOp(v)) this.fail(`这里应该是 "${v}"`);
+      if (!this.isOp(v)) {
+        // 缺分号是最常见的错误。当前 token 已经是下一行了（比如 }），
+        // 直接报下一行会误导人，改成指向上一个 token 所在行——那才是真正该补的地方。
+        if (v === ';' && this.prev && this.prev.line !== this.peek().line) {
+          this.fail(`上一行末尾缺少分号 ";"`, this.prev);
+        }
+        this.fail(`这里应该是 "${v}"`);
+      }
       return this.next();
     }
     ident() {

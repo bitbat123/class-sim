@@ -43,13 +43,20 @@ void main() {
   strong: {
     name: '基准 · 最强',
     src: `#include<bomb.h>
-// 最强基准：先看四个方向的安全性，再选靠近敌人的安全方向；
-// 只有在放炸弹后仍有安全撤离方向时才放炸弹。
+// 最强基准：
+//   1) 四个方向先打分，主要目标是离「最近的敌人」越远越好（先保命）；
+//   2) 会被炸弹炸到的格子重罚；已经在危险里就优先脱离；
+//   3) 敌人贴太近（2 格内）时，跑远的价值翻倍；
+//   4) 只在敌人正好在炸弹射程内、且放完能撤，才放炸弹。
 void main() {
   pair me = bomb::player_pos;
-  pair foe = bomb::enemy_pos[0];
+  int here = bomb::enemy_dist(me);
+  int dangerHere = 0;
+  if (bomb::in_danger(me)) dangerHere = 1;
+
   int best = -1;
-  int bestscore = -100000;
+  int bestscore = -1000000;
+
   for (int d = 0; d < 4; d++) {
     if (bomb::can_move(d)) {
       int nx = me.first;
@@ -59,20 +66,34 @@ void main() {
       if (d == 2) ny = ny + 1;
       if (d == 3) nx = nx - 1;
       pair np = pair(nx, ny);
-      int score = 0 - bomb::dist(np, foe);
-      // 在炸弹射程内的格子扣很多分（危险）
-      if (bomb::in_danger(np)) score = score - 50;
+
+      int score = 0;
+      int nd = bomb::enemy_dist(np);
+      score = score + nd * 30;
+      if (here <= 2) score = score + nd * 20;
+
+      if (bomb::in_danger(np)) score = score - 800;
+
+      if (dangerHere == 1) {
+        if (bomb::in_danger(np)) score = score - 300;
+        else score = score + 500;
+      }
+
       if (score > bestscore) {
         bestscore = score;
         best = d;
       }
     }
   }
+
   if (best >= 0) {
     bomb::player_dir = best;
   }
-  if (bomb::dist(me, foe) <= 2 && bomb::cooldown == 0 && bomb::can_retreat()) {
-    bomb::player_bomb = true;
+
+  if (here <= 2 && bomb::cooldown == 0) {
+    if (bomb::can_retreat()) {
+      bomb::player_bomb = true;
+    }
   }
 }`,
   },

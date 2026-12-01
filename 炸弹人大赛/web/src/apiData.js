@@ -29,6 +29,7 @@ export const BOMB_API = {
     ['dist(a, b)', 'int', '两个 pair 的曼哈顿距离'],
     ['in_danger(p)', 'bool', '坐标 p 是否在现有炸弹的爆炸范围内'],
     ['can_retreat()', 'bool', '是否存在相邻可走且不在爆炸范围内的格子'],
+    ['enemy_dist(p)', 'int', '坐标 p 到最近存活敌人的曼哈顿距离（没有敌人返回 999）'],
   ],
   errors: [
     ['#include<iostream>', '语法错误：只允许 <bomb.h>'],

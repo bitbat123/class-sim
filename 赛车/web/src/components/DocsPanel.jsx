@@ -1,5 +1,141 @@
 import React, { useState } from 'react';
 
+/**
+ * 语法速查：给完全不会写 C++ 的同学看的入门卡。
+ * 每条都是「能直接抄进编辑器」的最小片段。
+ */
+export const SYNTAX_CARDS = [
+  {
+    title: '1. 最小可运行程序',
+    note: '复制粘贴就能跑。所有代码都写在大括号里，句尾分号不能少。',
+    code: `#include<bomb.h>
+
+void main() {
+  bomb::player_dir = 1;
+}`,
+  },
+  {
+    title: '2. 变量：类型 名字 = 初值;',
+    note: '只能写整数和真假。不用写 using namespace，直接命名空间::变量。',
+    code: `int hp = 100;
+bool alive = true;
+long big = 123456;
+char c = 65;
+int 空白 = 0;`,
+  },
+  {
+    title: '3. 算数运算符',
+    note: '只有整数运算，除法直接舍去小数（7/2 = 3）。',
+    code: `int a = 7 + 3;
+int b = 7 - 3;
+int c = 7 * 3;
+int d = 7 / 3;
+int e = 7 % 3;
+a = a + 1;
+a += 5;`,
+  },
+  {
+    title: '4. 比较与逻辑',
+    note: '结果只有 true / false，可以塞进 int（1 或 0）。',
+    code: `bool ok = a > 3 && b < 10;
+bool either = a == 3 || b != 3;
+bool notIt = !ok;`,
+  },
+  {
+    title: '5. if / else if / else',
+    note: '花括号不能省，即使只有一行。',
+    code: `if (hp > 50) {
+  hp = 50;
+} else if (hp > 20) {
+  hp = 20;
+} else {
+  hp = 0;
+}`,
+  },
+  {
+    title: '6. for 循环',
+    note: '最常用的循环。三个部分用分号隔开。',
+    code: `for (int i = 0; i < 10; i++) {
+  if (i % 2 == 0) {
+    cout << i << endl;
+  }
+}`,
+  },
+  {
+    title: '7. while / do-while',
+    note: 'while 先判断再执行；do-while 至少执行一次。',
+    code: `int i = 0;
+while (i < 10) {
+  i++;
+}
+
+int k = 0;
+do {
+  k++;
+} while (k < 5);`,
+  },
+  {
+    title: '8. switch',
+    note: '每个 case 后必须写 break，否则会往下继续执行。',
+    code: `int d = 2;
+switch (d) {
+  case 0: cout << "上" << endl; break;
+  case 1: cout << "右" << endl; break;
+  default: cout << "其它" << endl;
+}`,
+  },
+  {
+    title: '9. 数组',
+    note: '长度必须是数字常量，最大 1000。下标从 0 开始。',
+    code: `int arr[5];
+arr[0] = 10;
+arr[1] = 20;
+int a[3] = {1, 2, 3};
+int s = arr[0] + arr[1];`,
+  },
+  {
+    title: '10. 函数',
+    note: '写在 main 前面。可以递归，但层数不能超过 100。',
+    code: `int add(int x, int y) {
+  return x + y;
+}
+
+bool isEven(int x) {
+  return x % 2 == 0;
+}
+
+void main() {
+  int n = add(3, 4);
+}`,
+  },
+  {
+    title: '11. pair（坐标）',
+    note: 'pair 是唯一的复合类型，用 .first / .second 取值。',
+    code: `pair p = bomb::player_pos;
+int x = p.first;
+int y = p.second;
+pair q = pair(x + 1, y);`,
+  },
+  {
+    title: '12. cout 打印',
+    note: '输出显示在「控制台」面板，调试用。endl 表示换行。',
+    code: `cout << "x = " << 123 << endl;`,
+  },
+];
+
+// 最容易踩的 10 个坑（每条都是真实报错）
+export const PITFALLS = [
+  ['int main()', '必须是 void main()'],
+  ['return 0;', 'void main 里不能 return'],
+  ['#include<iostream>', '只能 include 游戏指定头文件'],
+  ['std::cout', '没有 std，直接写 cout'],
+  ["cout << \"a\" + 1", '不支持字符串拼接'],
+  ['int a = 1, b = 2;', '支持，但很多同学漏写类型 → 用 int a = 1; int b = 2;'],
+  ['if (x > 1) a = 2;', '必须加 {}，即使只有一行'],
+  ['for (int i = 0; i < n; i++)', 'n 不能是运行期才定的大小（数组长度必须常量）'],
+  ['float / double', '不支持小数，全部用整数'],
+  ['pass / def / print', '这是 C++，不是 Python'],
+];
 // 与原生 C++ 的完整差异对照表（三款游戏通用）
 export const DIFF_TABLE = [
   ['执行方式', '编译成机器码后运行', '自研解释器逐句解释执行', '没有编译产物'],
@@ -88,6 +224,9 @@ export default function DocsPanel({ api }) {
               <button className={tab === 'diff' ? 'on' : ''} onClick={() => setTab('diff')}>
                 与原生 C++ 的差异（{DIFF_TABLE.length} 项）
               </button>
+              <button className={tab === 'syntax' ? 'on' : ''} onClick={() => setTab('syntax')}>
+                语法速查（{SYNTAX_CARDS.length} 条）
+              </button>
             </div>
 
             <div className="docs-drawer-body">
@@ -140,6 +279,44 @@ export default function DocsPanel({ api }) {
 
                   <h4>规则要点</h4>
                   <ul className="rules-ul">{api.rules.map((r, i) => <li key={i}>{r}</li>)}</ul>
+                </div>
+              ) : tab === 'syntax' ? (
+                <div className="docs-body">
+                  <p className="muted small">
+                    第一次写 C++ 就从这里抄。每张卡片都是能直接跑的最小例子，
+                    点「复制」可以整段粘进编辑器。
+                  </p>
+
+                  {SYNTAX_CARDS.map((card) => (
+                    <details key={card.title} className="syntax-card" open>
+                      <summary>
+                        <span>{card.title}</span>
+                        <button
+                          type="button"
+                          className="syntax-copy"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            try { navigator.clipboard.writeText(card.code); } catch (err) { /* 忽略 */ }
+                          }}
+                        >
+                          复制
+                        </button>
+                      </summary>
+                      <p className="muted small">{card.note}</p>
+                      <pre className="subset">{card.code}</pre>
+                    </details>
+                  ))}
+
+                  <h4>⚠️ 最容易写错的 10 处</h4>
+                  <table className="docs-table">
+                    <thead><tr><th>你写的</th><th>为什么错</th></tr></thead>
+                    <tbody>
+                      {PITFALLS.map(([w, r], i) => (
+                        <tr key={i}><td><code>{w}</code></td><td>{r}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               ) : (
                 <div className="docs-body">

@@ -14,8 +14,8 @@
   let app = null;
   let timer = null;
   let username = null;
-  let unread = Number(sessionStorage.getItem(STORE_KEY) || 0);
-  let lastId = Number(sessionStorage.getItem(LAST_KEY) || 0);
+  let unread = Number(localStorage.getItem(STORE_KEY) || 0);
+  let lastId = Number(localStorage.getItem(LAST_KEY) || 0);
   let running = false;
 
   function ensureStyle() {
@@ -95,7 +95,7 @@
 
   function setUnread(n) {
     unread = Math.max(0, n | 0);
-    sessionStorage.setItem(STORE_KEY, String(unread));
+    try { localStorage.setItem(STORE_KEY, String(unread)); } catch (e) { /* 忽略 */ }
     const dot = document.getElementById('dsh-chat-dot');
     const btn = document.getElementById('dsh-chat-btn');
     if (!dot || !btn) return;
@@ -141,8 +141,12 @@
       if (r && r.ok && r.messages && r.messages.length) {
         const list = r.messages;
         const last = list[list.length - 1];
-        lastId = Math.max(lastId, Number(last.id) || 0);
-        sessionStorage.setItem(LAST_KEY, String(lastId));
+        const newLast = Math.max(lastId, Number(last.id) || 0);
+        // 第一次运行（lastId=0）只做基线，不把历史消息算成未读
+        const isBaseline = lastId === 0;
+        lastId = newLast;
+        try { localStorage.setItem(LAST_KEY, String(lastId)); } catch (e) { /* 忽略 */ }
+        if (isBaseline) { running = false; return; }
         const incoming = list.filter((m) => m.sender !== username);
         if (incoming.length > 0) {
           setUnread(unread + incoming.length);
@@ -169,9 +173,10 @@
       btn.style.display = 'none';
       return;
     }
-    // 已经在聊天页里就不要再显示按钮（会挡住右下角发送键）
+    // 已经在聊天页里：不显示按钮、不轮询（聊天页自己会拉消息，否则会被误算成未读）
     if (location.pathname.indexOf('/chat/') >= 0) {
       btn.style.display = 'none';
+      setUnread(0);
       return;
     }
     btn.style.display = 'flex';

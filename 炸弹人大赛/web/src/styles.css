@@ -216,3 +216,49 @@ button:not([class]):hover:not(:disabled) { border-color: #8b5cf6; }
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 input[type="number"] { -moz-appearance: textfield; }
+/* ============================================================
+   语法速查卡片（文档抽屉的第三个 tab）
+   ============================================================ */
+.syntax-card {
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.syntax-card > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+  list-style: none;
+}
+.syntax-card > summary::-webkit-details-marker { display: none; }
+.syntax-card > summary::before {
+  content: '▸';
+  margin-right: 6px;
+  color: #8b5cf6;
+  transition: transform .15s ease;
+}
+.syntax-card[open] > summary::before { transform: rotate(90deg); }
+.syntax-copy {
+  background: rgba(139, 92, 246, 0.18);
+  border: 1px solid rgba(139, 92, 246, 0.45);
+  border-radius: 6px;
+  color: #c4b5fd;
+  font: inherit;
+  font-size: 11.5px;
+  padding: 2px 9px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.syntax-copy:hover { background: rgba(139, 92, 246, 0.32); }
+.syntax-card pre.subset {
+  margin: 8px 0 0;
+  max-height: none;
+  white-space: pre-wrap;
+}
