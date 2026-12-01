@@ -7,8 +7,12 @@ import CodeEditor from './components/CodeEditor.jsx';
 import Board from './components/Board.jsx';
 import DocsPanel from './components/DocsPanel.jsx';
 import { GO_API } from './apiData.js';
+import OnlineRoom from './components/OnlineRoom.jsx';
+import OnlineVersus from './components/OnlineVersus.jsx';
 
 export default function App() {
+  const [mode, setMode] = useState('local');   // local | online
+  const [onlineMatch, setOnlineMatch] = useState(null);
   const [code, setCode] = useState(DEFAULT_CODE);
   const [errors, setErrors] = useState([]);
   const [opponent, setOpponent] = useState('mid');
@@ -54,6 +58,10 @@ export default function App() {
             <small>写一段类 C++ 代码，让它替你落子</small>
           </div>
         </div>
+        <div className="mode-tabs">
+          <button className={mode === 'local' ? 'on' : ''} onClick={() => setMode('local')}>🤖 打基准程序</button>
+          <button className={mode === 'online' ? 'on' : ''} onClick={() => setMode('online')}>🌐 联机对战</button>
+        </div>
         <div className="top-actions">
           <select value={myColor} onChange={(e) => setMyColor(e.target.value)} aria-label="我方执棋">
             <option value="black">我执黑（先手）</option>
@@ -68,6 +76,11 @@ export default function App() {
 
       <DocsPanel api={GO_API} />
 
+      {mode === 'online' ? (
+        onlineMatch
+          ? <OnlineVersus match={onlineMatch} onExit={() => setOnlineMatch(null)} />
+          : <OnlineRoom game="gomoku" onStart={(m) => setOnlineMatch(m)} />
+      ) : (
       <main className="layout">
         <section className="col-editor">
           <div className="panel-head">
@@ -136,6 +149,7 @@ export default function App() {
             </div>
           </div>        </section>
       </main>
+      )}
     </div>
   );
 }

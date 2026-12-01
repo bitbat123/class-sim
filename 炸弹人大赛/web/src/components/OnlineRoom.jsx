@@ -7,7 +7,7 @@
 // 权限：
 //   只有进入 playing 之后才允许拉取对手代码，且只允许两位参赛者。
 import { useEffect, useRef, useState } from 'react';
-import { callAuth, getToken } from '../cloud.js';
+import { callAuth, getToken, getUser, saveUser } from '../cloud.js';
 import CodeEditor from './CodeEditor.jsx';
 import { DEFAULT_CODE } from '../starters.js';
 import { checkCode } from '@shared/game.js';
@@ -32,7 +32,7 @@ const PHASE_TEXT = {
  * @param {object} o
  * @param {function} o.onStart (match) => void  双方都准备好后回调，由 App 负责跑引擎
  */
-export default function OnlineRoom({ onStart }) {
+export default function OnlineRoom({ game = 'bomb', onStart }) {
   const [me, setMe] = useState(null);
   const [code, setCode] = useState(DEFAULT_CODE);
   const [errors, setErrors] = useState([]);
@@ -55,7 +55,7 @@ export default function OnlineRoom({ onStart }) {
 
   // 我参与中的对战
   const loadMine = async () => {
-    const r = await callAuth('matchMine', {});
+    const r = await callAuth('matchMine', { game });
     if (r.ok) setMyMatches(r.matches || []);
   };
 
@@ -108,7 +108,13 @@ export default function OnlineRoom({ onStart }) {
       let c = '';
       for (let i = 0; i < 5; i++) {
         c = makeCode(4);
-        const r = await callAuth('matchCreate', { code: c, game: 'bomb', mapOrder: [0, 1, 2] });
+        const r = await callAuth('matchCreate', {
+          code: c,
+          game,
+          mapOrder: [0, 1, 2],
+          // 五子棋：房主默认执黑
+          p1Black: true,
+        });
         if (r.ok) {
           startedRef.current = false;
           setMatch(r.match);

@@ -96,7 +96,7 @@ export default function App() {
         onlineMatch ? (
           <OnlinePlay match={onlineMatch} onExit={() => setOnlineMatch(null)} />
         ) : (
-          <OnlineRoom onStart={(m) => setOnlineMatch(m)} />
+          <OnlineRoom game="bomb" onStart={(m) => setOnlineMatch(m)} />
         )
       ) : (
       <main className="layout">

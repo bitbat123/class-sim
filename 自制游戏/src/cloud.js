@@ -33,3 +33,8 @@ export async function callAuth(action, payload = {}) {
 
 export const getToken = () => localStorage.getItem('authToken');
 export function clearToken() { localStorage.removeItem('authToken'); }
+
+// 记住当前登录的用户名，供其它页面快速初始化（避免每次都等 session 往返）
+const USER_KEY = 'authUser';
+export const saveUser = (u) => { try { localStorage.setItem(USER_KEY, u || ''); } catch (e) { /* 忽略 */ } };
+export const getUser = () => { try { return localStorage.getItem(USER_KEY) || ''; } catch (e) { return ''; } };

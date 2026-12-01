@@ -37,3 +37,39 @@ export function runLocalGame(mySrc, oppSrc, myColor = 'black') {
 }
 
 export { goDialect, BASELINES };
+
+/**
+ * 双方代码直接对弈（联机用）。
+ * @param {string} blackSrc 执黑方代码
+ * @param {string} whiteSrc 执白方代码
+ * @param {'black'|'white'} myColor 我在哪一方（用于把结果换算成「我赢/我输」）
+ */
+export function runVersusGame(blackSrc, whiteSrc, myColor = 'black') {
+  const be = checkCode(blackSrc);
+  if (be.length) return { frames: [], result: 'invalid', moves: 0, error: `黑方代码：${be[0].message}` };
+  const we = checkCode(whiteSrc);
+  if (we.length) return { frames: [], result: 'invalid', moves: 0, error: `白方代码：${we[0].message}` };
+
+  const g = createGame();
+  const interpreters = {
+    black: new Interpreter(parse(blackSrc)),
+    white: new Interpreter(parse(whiteSrc)),
+  };
+
+  const frames = [{ type: 'start', snapshot: snapshot(g) }];
+  let guard = 0;
+  while (!g.over && guard++ < 240) {
+    const colorBefore = g.current;
+    const r = runTurn(g, interpreters);
+    frames.push({
+      type: 'move',
+      snapshot: snapshot(g),
+      error: r.error,
+      console: colorBefore === 1
+        ? { player1: r.console || [], player2: [] }
+        : { player1: [], player2: r.console || [] },
+    });
+  }
+  const result = g.result === 'draw' ? 'draw' : (g.result === myColor ? 'me' : 'opponent');
+  return { frames, result, moves: g.turn, error: null };
+}

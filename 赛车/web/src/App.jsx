@@ -7,10 +7,14 @@ import CodeEditor from './components/CodeEditor.jsx';
 import Track from './components/Track.jsx';
 import DocsPanel from './components/DocsPanel.jsx';
 import { CAR_API } from './apiData.js';
+import OnlineRoom from './components/OnlineRoom.jsx';
+import OnlineVersus from './components/OnlineVersus.jsx';
 
 const randomSeed = () => Math.floor(Math.random() * 100000);
 
 export default function App() {
+  const [mode, setMode] = useState('local');
+  const [onlineMatch, setOnlineMatch] = useState(null);
   const [code, setCode] = useState(DEFAULT_CODE);
   const [errors, setErrors] = useState([]);
   const [opponent, setOpponent] = useState('mid');
@@ -56,6 +60,10 @@ export default function App() {
             <small>写一段类 C++ 代码，把车开过随机赛道</small>
           </div>
         </div>
+        <div className="mode-tabs">
+          <button className={mode === 'local' ? 'on' : ''} onClick={() => setMode('local')}>🤖 打基准程序</button>
+          <button className={mode === 'online' ? 'on' : ''} onClick={() => setMode('online')}>🌐 联机对战</button>
+        </div>
         <div className="top-actions">
           <select value={opponent} onChange={(e) => setOpponent(e.target.value)} aria-label="对手">
             {Object.entries(BASELINES).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
@@ -68,6 +76,11 @@ export default function App() {
 
       <DocsPanel api={CAR_API} />
 
+      {mode === 'online' ? (
+        onlineMatch
+          ? <OnlineVersus match={onlineMatch} onExit={() => setOnlineMatch(null)} />
+          : <OnlineRoom game="racing" onStart={(m) => setOnlineMatch(m)} />
+      ) : (
       <main className="layout">
         <section className="col-editor">
           <div className="panel-head">
@@ -134,6 +147,7 @@ export default function App() {
             </div>
           </div>        </section>
       </main>
+      )}
     </div>
   );
 }
