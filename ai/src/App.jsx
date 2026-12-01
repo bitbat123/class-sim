@@ -136,6 +136,7 @@ export default function App() {
         usedModel: r.usedModel,
         elapsed: r.elapsed,
         usage: r.usage,
+        truncated: r.finishReason === 'length',
       }]);
       await loadQuota();
     } catch (e) {
@@ -253,10 +254,17 @@ export default function App() {
                 )}
               </div>
               {m.role === 'assistant' ? (
-                <div
-                  className="ai-msg-body"
-                  dangerouslySetInnerHTML={{ __html: renderMarkdown(m.content) }}
-                />
+                <>
+                  <div
+                    className="ai-msg-body"
+                    dangerouslySetInnerHTML={{ __html: renderMarkdown(m.content) }}
+                  />
+                  {m.truncated && (
+                    <div className="ai-truncated">
+                      ⚠️ 回答被长度限制截断了。可以让它「继续」，或者换个模型重试。
+                    </div>
+                  )}
+                </>
               ) : (
                 <div className="ai-msg-body plain">{m.content}</div>
               )}
