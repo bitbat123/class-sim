@@ -6,11 +6,12 @@
   "scripts": {
     "test": "node scripts/check-maps.mjs && node scripts/test-bomb.mjs",
     "sim": "node scripts/sim-baselines.mjs",
-    "server": "node server/index.js",
+    "server:legacy": "node server/index.js",
     "web:dev": "vite --config web/vite.config.js",
     "web:build": "vite build --config web/vite.config.js"
   },
   "dependencies": {
+    "@cloudbase/js-sdk": "^3.11.2",
     "@monaco-editor/react": "^4.7.0",
     "monaco-editor": "^0.52.0",
     "react": "^18.3.1",

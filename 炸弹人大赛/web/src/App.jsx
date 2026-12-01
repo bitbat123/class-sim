@@ -5,12 +5,14 @@ import { runLocalMatch, SPEED_MS } from './localMatch.js';
 import { checkCode } from '@shared/game.js';
 import CodeEditor from './components/CodeEditor.jsx';
 import Board from './components/Board.jsx';
-import OnlineMode from './components/OnlineMode.jsx';
+import OnlineRoom from './components/OnlineRoom.jsx';
+import OnlinePlay from './components/OnlinePlay.jsx';
 import DocsPanel from './components/DocsPanel.jsx';
 import { BOMB_API } from './apiData.js';
 
 export default function App() {
   const [mode, setMode] = useState('local'); // local | online
+  const [onlineMatch, setOnlineMatch] = useState(null);
   const [code, setCode] = useState(DEFAULT_CODE);
   const [errors, setErrors] = useState([]);
   const [opponent, setOpponent] = useState('medium');
@@ -91,7 +93,11 @@ export default function App() {
       <DocsPanel api={BOMB_API} />
 
       {mode === 'online' ? (
-        <OnlineMode />
+        onlineMatch ? (
+          <OnlinePlay match={onlineMatch} onExit={() => setOnlineMatch(null)} />
+        ) : (
+          <OnlineRoom onStart={(m) => setOnlineMatch(m)} />
+        )
       ) : (
       <main className="layout">
         <section className="col-editor">

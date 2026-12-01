@@ -63,7 +63,15 @@ export default function Board({ snapshot, title, highlight }) {
       </div>
       <div className="board-meta muted small">
         回合 {snapshot.turn} · 玩家1 炸弹 {snapshot.players?.[0]?.bombsPlaced ?? 0} · 玩家2 炸弹 {snapshot.players?.[1]?.bombsPlaced ?? 0}
-        {snapshot.over && <strong> · 结果：{snapshot.result}</strong>}
+        {snapshot.over && (
+          <strong>
+            {' · 结果：'}
+            {snapshot.result === 'player1' ? '玩家1 胜'
+              : snapshot.result === 'player2' ? '玩家2 胜'
+              : snapshot.result === 'draw' ? '平局'
+              : String(snapshot.result || '结束')}
+          </strong>
+        )}
       </div>
     </div>
   );

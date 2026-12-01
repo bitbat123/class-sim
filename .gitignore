@@ -13,3 +13,6 @@ site/
 *.tmpdir/
 .DS_Store
 Thumbs.db
+_x
+_pv*
+_preview_site

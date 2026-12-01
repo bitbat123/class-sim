@@ -9,6 +9,7 @@
     "web:build": "vite build --config web/vite.config.js"
   },
   "dependencies": {
+    "@cloudbase/js-sdk": "^3.11.2",
     "@monaco-editor/react": "^4.7.0",
     "monaco-editor": "^0.52.0",
     "react": "^18.3.1",
