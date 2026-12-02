@@ -95,6 +95,15 @@ export class Parser {
 
     if (STL_TYPES.has(name)) {
       const args = this.readTemplateArgs();
+      // vector<int>::iterator → iterator 类型
+      if (this.isOp('::')) {
+        this.p++;
+        const inner = this.ident();
+        if (inner !== 'iterator') {
+          this.fail(`${name} 只有 iterator 能用，不能写 ${name}::${inner}`, t);
+        }
+        return { type: { k: 'iterator' }, isConst };
+      }
       if (name === 'vector') return { type: tVector(args[0] || T_INT), isConst };
       if (name === 'queue') return { type: tQueue(args[0] || T_INT), isConst };
       if (name === 'stack') return { type: tStack(args[0] || T_INT), isConst };
@@ -553,7 +562,7 @@ export class Parser {
       this.checkLvalue(target, t);
       return { k: 'preinc', op: t.v, target, line: t.line };
     }
-    if (t.t === 'op' && ['-', '!', '~', '+'].includes(t.v)) {
+    if (t.t === 'op' && ['-', '!', '~', '+', '*', '&'].includes(t.v)) {
       this.p++;
       const operand = this.unary();
       if (t.v === '+') return operand;
@@ -563,9 +572,9 @@ export class Parser {
   }
 
   checkLvalue(e, tok) {
-    if (e.k !== 'name' && e.k !== 'host' && e.k !== 'index' && e.k !== 'member') {
-      this.fail('++ / -- 只能用在变量上', tok);
-    }
+    const ok = e.k === 'name' || e.k === 'host' || e.k === 'index' || e.k === 'member'
+      || (e.k === 'un' && e.op === '*');
+    if (!ok) this.fail('++ / -- 只能用在变量或迭代器上', tok);
   }
 
   postfix() {

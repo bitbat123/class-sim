@@ -58,3 +58,14 @@ export class StackC {
 export class Ref {
   constructor(slot) { this.slot = slot; }
 }
+
+/**
+ * 迭代器：指向容器里的一个位置。
+ * 只存「容器 + 下标」，所以容器元素被改后迭代器仍然有效（原生 C++ 会失效，这里更宽松）。
+ */
+export class Iter {
+  constructor(container, index) {
+    this.c = container;
+    this.i = index;
+  }
+}

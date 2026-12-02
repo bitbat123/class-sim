@@ -270,7 +270,66 @@ void mySwap(int &x, int &y) {
 }`,
   },
   {
-    title: '26. string 字符串',
+    title: '26. 迭代器（遍历容器）',
+    note: 'begin() 指向第一个，end() 指向最后一个的后面。!= end() 就继续，++ 往前走，*it 取值。',
+    code: `vector<int> v;
+v.push_back(1); v.push_back(2); v.push_back(3);
+
+// auto 版（推荐）
+for (auto it = v.begin(); it != v.end(); ++it) {
+  cout << *it << " ";
+}
+
+// 显式写类型也行
+for (vector<int>::iterator it = v.begin(); it != v.end(); it++) {
+  cout << *it << " ";
+}`,
+  },
+  {
+    title: '27. sort / reverse（排序与反转）',
+    note: '两个函数都吃「迭代器区间」，左闭右开。sort 从小到大排。',
+    code: `vector<int> v;
+v.push_back(3); v.push_back(1); v.push_back(2);
+
+sort(v.begin(), v.end());
+cout << v[0] << v[1] << v[2] << endl;  // 123
+
+reverse(v.begin(), v.end());
+cout << v[0] << v[1] << v[2] << endl;  // 321
+
+// 只想排前两个：sort(v.begin(), v.begin() + 2)`,
+  },
+  {
+    title: '28. 迭代器改值 / 求长度',
+    note: '*it 可以直接赋值。end() - begin() 就是元素个数。',
+    code: `vector<int> v;
+v.push_back(1); v.push_back(2);
+
+auto it = v.begin();
+*it = 99;              // 改第一个元素
+cout << v[0] << endl;  // 99
+
+int n = v.end() - v.begin();
+cout << n << endl;     // 2
+
+it = it + 1;
+cout << *it << endl;   // 2`,
+  },
+  {
+    title: '29. map 迭代器',
+    note: 'map 的 *it 拿到的是「值」，不是键值对（这里做了简化）。',
+    code: `map<int, int> m;
+m[1] = 10;
+m[2] = 20;
+
+int sum = 0;
+for (auto it = m.begin(); it != m.end(); ++it) {
+  sum += *it;          // 累加所有值
+}
+cout << sum << endl;   // 30`,
+  },
+  {
+    title: '30. string 字符串',
     note: 'string 可以用 + 拼接，有 size / substr / at / find。',
     code: `string s = "hello";
 cout << s.size() << endl;       // 5
@@ -304,7 +363,7 @@ export const DIFF_TABLE = [
   ['死循环', '程序会挂住', '约 20 万步上限后中止', '不会卡死页面'],
   ['头文件', '任意 #include<x>', '只允许该游戏的唯一头文件', '写 iostream 直接报错'],
   ['宏 / 预处理', '#define、#pragma、#if 等', '支持 #include 与简单的 #define', '#pragma / #if / 带参宏不支持'],
-  ['标准库', 'std:: 全部可用', 'vector / map / queue / stack + abs / min / max / sqrt / pow', '没有 STL 算法（sort / reverse 需自己写）'],
+  ['标准库', 'std:: 全部可用', 'vector / map / queue / stack + 迭代器 + sort / reverse + abs / min / max / sqrt / pow', '其它 STL 算法（find / count / accumulate 等）仍需自己写'],
   ['输入输出', 'cout / cin / printf', '支持 cout（调试用）', 'cin 和 printf 不支持；输出显示在「控制台」面板'],
   ['可用类型', '全部内置类型', 'int / double / bool / char / string / pair / struct / class / vector 等', '整数类型统一按 int 处理'],
   ['浮点数', 'float / double', '支持', 'double 与 int 混算会自动升格为浮点'],
@@ -340,6 +399,7 @@ export const DIFF_TABLE = [
   ['可变参数', '支持', '不支持', '—'],
   ['lambda', '支持', '不支持', '改写成普通函数'],
   ['自定义模板', '支持', '不支持', '只有 vector / map / queue / stack 四个内置模板可以用'],
+  ['迭代器', 'begin / end / ++ / *it', '支持（vector 与 map）', '不支持随机访问 it[i]，用 *(it+i)'],
   ['函数指针', '支持', '不支持', '—'],
   ['命名空间', '任意 namespace', '只允许游戏规定的那一个', '不能用 using namespace'],
   ['异常', 'try / catch / throw', '不支持', '出错即本次调用失败'],

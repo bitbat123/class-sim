@@ -23,6 +23,7 @@ export function typeName(t) {
     case 'queue': return `queue<${typeName(t.of)}>`;
     case 'stack': return `stack<${typeName(t.of)}>`;
     case 'auto': return 'auto';
+    case 'iterator': return 'iterator';
     default: return t.k;
   }
 }

@@ -4,7 +4,7 @@ import {
   T_INT, T_DBL, T_BOOL, T_VOID, T_STR, T_PAIR,
   tStruct, tVector, tMap, tQueue, tStack, typeName,
 } from './types.js';
-import { Dbl, Pair, Obj, Vec, MapC, QueueC, StackC, Ref } from './values.js';
+import { Dbl, Pair, Obj, Vec, MapC, QueueC, StackC, Ref, Iter } from './values.js';
 
 const STEP_LIMIT = 400000;
 const RECURSION_LIMIT = 200;
@@ -65,6 +65,7 @@ export class Interpreter {
     if (v instanceof QueueC) return `queue<${typeName(v.elem)}>`;
     if (v instanceof StackC) return `stack<${typeName(v.elem)}>`;
     if (v instanceof MapC) return `map<${typeName(v.key)}, ${typeName(v.val)}>`;
+    if (v instanceof Iter) return 'iterator';
     return 'unknown';
   }
 
@@ -97,6 +98,10 @@ export class Interpreter {
       case 'pair':
         if (v instanceof Pair) return v;
         this.fail(`类型错误：这里需要 pair，但拿到的是 ${this.typeOf(v)}`, line);
+        return null;
+      case 'iterator':
+        if (v instanceof Iter) return v;
+        this.fail('类型错误：这里需要迭代器', line);
         return null;
       case 'void':
         return undefined;
@@ -484,6 +489,7 @@ export class Interpreter {
     if (v instanceof QueueC) return tQueue(v.elem);
     if (v instanceof StackC) return tStack(v.elem);
     if (v instanceof MapC) return tMap(v.key, v.val);
+    if (v instanceof Iter) return { k: 'iterator' };
     this.fail('auto 无法推断这个类型', line);
     return T_INT;
   }
@@ -539,6 +545,11 @@ export class Interpreter {
         get value() { return host.read(name, line); },
         set value(v) { host.write(name, v, line); },
       };
+    }
+    // *it = x：解引用赋值
+    if (target.k === 'un' && target.op === '*') {
+      const it = this.eval(target.a);
+      return this.iterSlot(it, line);
     }
     if (target.k === 'member') {
       const obj = this.eval(target.a);
@@ -651,6 +662,7 @@ export class Interpreter {
       case 'host': return this.host.read(e.name, e.line);
       case 'un': {
         const v = this.eval(e.a);
+        if (e.op === '*') return this.derefIterator(v, e.line);
         if (e.op === '-') return v instanceof Dbl ? new Dbl(-v.v) : -this.needInt(v, e.line);
         if (e.op === '~') return ~this.needInt(v, e.line);
         return !this.truthy(v, e.line);
@@ -662,6 +674,10 @@ export class Interpreter {
       case 'preinc': {
         const slot = this.lvalueSlot(e.target, e.line);
         if (slot.isConst) this.fail('常量不能修改', e.line);
+        if (slot.value instanceof Iter) {
+          slot.value = new Iter(slot.value.c, slot.value.i + (e.op === '++' ? 1 : -1));
+          return slot.value;
+        }
         slot.value = this.coerce(slot.type, this.arith('+', slot.value, 1, e.line), e.line);
         return slot.value;
       }
@@ -669,6 +685,10 @@ export class Interpreter {
         const slot = this.lvalueSlot(e.target, e.line);
         if (slot.isConst) this.fail('常量不能修改', e.line);
         const old = slot.value;
+        if (old instanceof Iter) {
+          slot.value = new Iter(old.c, old.i + (e.op === '++' ? 1 : -1));
+          return old;
+        }
         slot.value = this.coerce(slot.type, this.arith('+', old, 1, e.line), e.line);
         return old;
       }
@@ -709,6 +729,15 @@ export class Interpreter {
   }
 
   binop(e) {
+    // 迭代器的比较与相减：必须先求值再判断类型
+    if (['==', '!=', '<', '<=', '>', '>=', '-'].includes(e.op)) {
+      const a0 = this.eval(e.a);
+      const b0 = this.eval(e.b);
+      if (a0 instanceof Iter || b0 instanceof Iter) {
+        return this.iterOp(e.op, a0, b0, e.line);
+      }
+      return this.applyCompare(e.op, a0, b0, e.line);
+    }
     if (e.op === '&&') {
       if (!this.truthy(this.eval(e.a), e.line)) return false;
       return this.truthy(this.eval(e.b), e.line);
@@ -719,11 +748,44 @@ export class Interpreter {
     }
     const a = this.eval(e.a);
     const b = this.eval(e.b);
-    switch (e.op) {
-      case '==': return this.equal(a, b, e.line);
-      case '!=': return !this.equal(a, b, e.line);
-      case '<': case '<=': case '>': case '>=': return this.compare(e.op, a, b, e.line);
-      default: return this.arith(e.op, a, b, e.line);
+    return this.applyCompare(e.op, a, b, e.line);
+  }
+
+  /** 迭代器之间 / 迭代器与整数之间的运算 */
+  iterOp(op, a, b, line) {
+    // it != v.end() / it == v.end()
+    if (op === '==' || op === '!=') {
+      const same = (a instanceof Iter && b instanceof Iter) && a.c === b.c && a.i === b.i;
+      return op === '==' ? same : !same;
+    }
+    // it2 - it1 → 距离
+    if (op === '-') {
+      if (a instanceof Iter && b instanceof Iter) {
+        if (a.c !== b.c) this.fail('两个迭代器不属于同一个容器，不能相减', line);
+        return a.i - b.i;
+      }
+      // it - n
+      if (a instanceof Iter) {
+        return new Iter(a.c, a.i - this.needInt(b, line));
+      }
+      this.fail('迭代器不能这样相减', line);
+    }
+    // 大小比较：看下标
+    if (a instanceof Iter && b instanceof Iter) {
+      if (a.c !== b.c) this.fail('两个迭代器不属于同一个容器，不能比较', line);
+      return this.compare(op, a.i, b.i, line);
+    }
+    this.fail(`迭代器不支持这个运算：${op}`, line);
+    return undefined;
+  }
+
+  /** 非迭代器的比较/算术（原来 binop 里的逻辑） */
+  applyCompare(op, a, b, line) {
+    switch (op) {
+      case '==': return this.equal(a, b, line);
+      case '!=': return !this.equal(a, b, line);
+      case '<': case '<=': case '>': case '>=': return this.compare(op, a, b, line);
+      default: return this.arith(op, a, b, line);
     }
   }
 
@@ -736,6 +798,50 @@ export class Interpreter {
     const nv = baseOp ? this.arith(baseOp, slot.value, rhs, e.line) : rhs;
     slot.value = this.coerce(slot.type, nv, e.line);
     return slot.value;
+  }
+
+  /** 迭代器解引用：返回容器里那个位置的元素 */
+  derefIterator(v, line) {
+    if (!(v instanceof Iter)) {
+      this.fail(`* 只能用在迭代器上，但拿到的是 ${this.typeOf(v)}`, line);
+    }
+    const c = v.c;
+    if (c instanceof Vec) {
+      if (v.i < 0 || v.i >= c.arr.length) this.fail('迭代器越界了', line);
+      return c.arr[v.i];
+    }
+    if (c instanceof MapC) {
+      const kk = Array.from(c.m.keys())[v.i];
+      if (kk === undefined) this.fail('迭代器越界了', line);
+      return c.m.get(kk);
+    }
+    this.fail('这个容器不支持迭代器', line);
+    return undefined;
+  }
+
+  /** 迭代器的可写槽（*it = x） */
+  iterSlot(v, line) {
+    if (!(v instanceof Iter)) this.fail('只能对迭代器赋值', line);
+    const c = v.c;
+    if (c instanceof Vec) {
+      return {
+        type: c.elem,
+        isConst: false,
+        get value() { return c.arr[v.i]; },
+        set value(x) { c.arr[v.i] = x; },
+      };
+    }
+    if (c instanceof MapC) {
+      const kk = Array.from(c.m.keys())[v.i];
+      return {
+        type: c.val,
+        isConst: false,
+        get value() { return c.m.get(kk); },
+        set value(x) { c.m.set(kk, x); },
+      };
+    }
+    this.fail('这个容器不支持迭代器赋值', line);
+    return null;
   }
 
   evalIndex(e) {
@@ -874,6 +980,8 @@ export class Interpreter {
         o.arr.splice(i, 0, this.coerce(o.elem, arg(1), line));
         return undefined;
       }
+      case 'begin': return new Iter(o, 0);
+      case 'end': return new Iter(o, o.arr.length);
       default:
         this.fail(`vector 没有方法 ${name}()`, line);
         return undefined;
@@ -932,6 +1040,8 @@ export class Interpreter {
         if (!o.m.has(kk)) this.fail('map::at() 的键不存在', line);
         return o.m.get(kk);
       }
+      case 'begin': return new Iter(o, 0);
+      case 'end': return new Iter(o, o.m.size);
       default:
         this.fail(`map 没有方法 ${name}()`, line);
         return undefined;
@@ -1009,9 +1119,31 @@ const BUILTINS = {
   to_string(x, line, vm) { return vm.toText(x[0]); },
   stoi(x) { return parseInt(String(x[0]), 10) || 0; },
   sort(x, line, vm) {
-    vm.fail('sort(v.begin(), v.end()) 需要迭代器，暂不支持。请自己写冒泡排序或插入排序。', line);
+    if (x.length !== 2 || !(x[0] instanceof Iter) || !(x[1] instanceof Iter)) {
+      vm.fail('sort 需要两个迭代器，例如 sort(v.begin(), v.end())', line);
+    }
+    const c = x[0].c;
+    if (!(c instanceof Vec)) vm.fail('sort 目前只支持 vector', line);
+    const lo = x[0].i;
+    const hi = x[1].i;
+    if (lo < 0 || hi > c.arr.length || lo > hi) vm.fail('sort 的迭代器范围不合法', line);
+    const slice = c.arr.slice(lo, hi);
+    slice.sort((p, q) => vm.needNum(p, line) - vm.needNum(q, line));
+    for (let i = 0; i < slice.length; i++) c.arr[lo + i] = slice[i];
   },
   reverse(x, line, vm) {
-    vm.fail('reverse 需要迭代器，暂不支持。请用 for 循环首尾交换。', line);
+    if (x.length !== 2 || !(x[0] instanceof Iter) || !(x[1] instanceof Iter)) {
+      vm.fail('reverse 需要两个迭代器，例如 reverse(v.begin(), v.end())', line);
+    }
+    const c = x[0].c;
+    if (!(c instanceof Vec)) vm.fail('reverse 目前只支持 vector', line);
+    let lo = x[0].i;
+    let hi = x[1].i - 1;
+    while (lo < hi) {
+      const t = c.arr[lo];
+      c.arr[lo] = c.arr[hi];
+      c.arr[hi] = t;
+      lo++; hi--;
+    }
   },
 };
