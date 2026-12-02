@@ -93,7 +93,7 @@ export default function App() {
           <div className="rules-note">
             <b>与普通 C++ 不同的地方：</b>
             必须写 <code>#include&lt;car.h&gt;</code>，不能引入 iostream 等头文件；
-            没有 std / 字符串 / 指针；传感器一律用 <code>car::</code> 前缀读取；
+            支持 double / string / struct / enum / 重载 / vector / map / queue / stack；传感器一律用 <code>car::</code> 前缀读取；
             只能写 <code>car::throttle</code>（0–100）和 <code>car::steer</code>（-100 到 100），其余全部只读；
             每帧调用一次 <code>void main()</code>，单次超过 <b>50ms</b> 判超时。
           </div>

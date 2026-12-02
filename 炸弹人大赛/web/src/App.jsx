@@ -115,7 +115,7 @@ export default function App() {
           <div className="rules-note">
             <b>与普通 C++ 不同的地方：</b>
             必须写 <code>#include&lt;bomb.h&gt;</code>，不能引入 iostream 等输入输出头文件；
-            没有 std / 字符串 / 指针；访问游戏状态一律加 <code>bomb::</code> 前缀；
+            支持 double / string / struct / enum / 重载 / vector / map / queue / stack；访问游戏状态一律加 <code>bomb::</code> 前缀；
             只能改 <code>bomb::player_dir</code> 和 <code>bomb::player_bomb</code>，其余全部只读；
             每回合调用一次 <code>void main()</code>，单次运行超过 <b>50ms</b> 判超时。
           </div>

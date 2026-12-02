@@ -16,16 +16,16 @@ void main() {
   },
   {
     title: '2. 变量：类型 名字 = 初值;',
-    note: '只能写整数和真假。不用写 using namespace，直接命名空间::变量。',
+    note: '还能写 double（小数）、string（字符串）。不用写 using namespace，直接用 命名空间::变量。',
     code: `int hp = 100;
 bool alive = true;
-long big = 123456;
-char c = 65;
-int 空白 = 0;`,
+double rate = 1.5;
+string name = "小明";
+char c = 'A';`,
   },
   {
     title: '3. 算数运算符',
-    note: '只有整数运算，除法直接舍去小数（7/2 = 3）。',
+    note: '整数相除会舍去小数（7/2 = 3）；只要有一个是 double 就按小数算（7.0/2 = 3.5）。',
     code: `int a = 7 + 3;
 int b = 7 - 3;
 int c = 7 * 3;
@@ -86,7 +86,7 @@ switch (d) {
   },
   {
     title: '9. 数组',
-    note: '长度必须是数字常量，最大 1000。下标从 0 开始。',
+    note: '长度必须是常量，最大 10000。下标从 0 开始。想要可变长度就用 vector。',
     code: `int arr[5];
 arr[0] = 10;
 arr[1] = 20;
@@ -95,7 +95,7 @@ int s = arr[0] + arr[1];`,
   },
   {
     title: '10. 函数',
-    note: '写在 main 前面。可以递归，但层数不能超过 100。',
+    note: '写在 main 前面。可以递归（上限 200 层）。同名不同参数就是重载。',
     code: `int add(int x, int y) {
   return x + y;
 }
@@ -104,13 +104,19 @@ bool isEven(int x) {
   return x % 2 == 0;
 }
 
+// 重载：同名、参数不同
+double add(double a, double b) {
+  return a + b;
+}
+
 void main() {
-  int n = add(3, 4);
+  int n = add(3, 4);        // 7
+  double d = add(1.5, 2.5); // 4
 }`,
   },
   {
     title: '11. pair（坐标）',
-    note: 'pair 是唯一的复合类型，用 .first / .second 取值。',
+    note: 'pair 用 .first / .second 取值。自定义 struct 用法类似，但字段名自己起。',
     code: `pair p = bomb::player_pos;
 int x = p.first;
 int y = p.second;
@@ -168,6 +174,111 @@ m &= 0x0F;        // 3`,
 cout << min(3, 9) << endl;    // 3
 cout << max(3, 9) << endl;    // 9`,
   },
+  {
+    title: '18. 浮点数 double',
+    note: '写小数就是 double。int 与 double 混算会自动变成浮点；纯整数除法仍然向下取整。',
+    code: `double x = 1.5;
+double y = 2.25;
+cout << x + y << endl;          // 3.75
+
+int a = 7, b = 2;
+cout << a / b << endl;          // 3   （整数除法）
+cout << (double)a / b << endl;  // 3.5 （强制转浮点）`,
+  },
+  {
+    title: '19. struct（字段 + 构造函数 + 成员函数）',
+    note: 'struct 里可以放字段、构造函数和成员函数。成员函数里可以直接写字段名。',
+    code: `struct Point {
+  int x;
+  int y;
+  Point(int a, int b) { x = a; y = b; }
+  int sum() { return x + y; }
+};
+
+Point p(3, 4);
+cout << p.sum() << endl;   // 7
+p.x = 10;
+cout << p.x + p.y;         // 14`,
+  },
+  {
+    title: '20. enum / enum class',
+    note: '普通 enum 的成员可以直接当整数；enum class 必须写 Enum::Value，更安全。',
+    code: `enum Dir { UP, RIGHT, DOWN, LEFT };
+int d = RIGHT;              // 1
+
+enum class Color { Red = 1, Green = 2 };
+int c = (int)Color::Green;  // 2`,
+  },
+  {
+    title: '21. 函数重载',
+    note: '同名函数只要参数类型不同就能共存，按你传的类型自动选。',
+    code: `int area(int side) { return side * side; }
+int area(int w, int h) { return w * h; }
+double area(double r) { return 3.14159 * r * r; }
+
+cout << area(5) << endl;     // 25
+cout << area(3, 4) << endl;  // 12
+cout << area(2.0) << endl;   // 12.5664`,
+  },
+  {
+    title: '22. vector（动态数组）',
+    note: '最常用的容器。push_back 追加，size 取长度，[i] 读写元素。',
+    code: `vector<int> v;
+v.push_back(10);
+v.push_back(20);
+cout << v.size() << endl;   // 2
+cout << v[0] << endl;       // 10
+
+for (int i = 0; i < v.size(); i++) {
+  cout << v[i] << " ";
+}`,
+  },
+  {
+    title: '23. map（键值表）',
+    note: '用方括号取值时，键不存在会自动建一个默认值。',
+    code: `map<int, int> cnt;
+cnt[5] = 1;
+cnt[5] = cnt[5] + 1;
+cout << cnt[5] << endl;       // 2
+cout << cnt.size() << endl;   // 1
+cout << cnt.count(5) << endl; // 1`,
+  },
+  {
+    title: '24. queue / stack',
+    note: 'queue 先进先出（BFS 常用），stack 后进先出（DFS / 括号匹配常用）。',
+    code: `queue<int> q;
+q.push(1); q.push(2);
+cout << q.front() << endl;  // 1
+q.pop();
+cout << q.front() << endl;  // 2
+
+stack<int> s;
+s.push(1); s.push(2);
+cout << s.top() << endl;    // 2
+s.pop();
+cout << s.top() << endl;    // 1`,
+  },
+  {
+    title: '25. swap 与引用参数',
+    note: 'swap(a, b) 直接交换两个变量。自己写交换函数一定要加 &，否则改不到外面。',
+    code: `int a = 1, b = 2;
+swap(a, b);
+cout << a << "," << b << endl;   // 2,1
+
+void mySwap(int &x, int &y) {
+  int t = x; x = y; y = t;
+}`,
+  },
+  {
+    title: '26. string 字符串',
+    note: 'string 可以用 + 拼接，有 size / substr / at / find。',
+    code: `string s = "hello";
+cout << s.size() << endl;       // 5
+cout << s.substr(1, 3) << endl; // ell
+cout << s.at(0) << endl;        // h
+cout << s.find("ll") << endl;   // 2
+string t = s + " world";`,
+  },
 ];
 
 // 最容易踩的 10 个坑（每条都是真实报错）
@@ -179,11 +290,11 @@ export const PITFALLS = [
   ["cout << \"a\" + 1", '不支持字符串拼接'],
   ['int a = 1, b = 2;', '支持，但很多同学漏写类型 → 用 int a = 1; int b = 2;'],
   ['if (x > 1) a = 2;', '必须加 {}，即使只有一行'],
-  ['for (int i = 0; i < n; i++)', 'n 不能是运行期才定的大小（数组长度必须常量）'],
-  ['float / double', '不支持小数，全部用整数'],
+  ['int a[n] 里 n 是变量', '数组长度必须是编译期常量；要动态大小请用 vector<int>'],
+  ['double 和 int 混着比大小', '可以，会自动升格；但 cout 默认只留 6 位有效数字'],
   ['pass / def / print', '这是 C++，不是 Python'],
   ['sizeof(a) / sizeof(a[0])', '第二项能算但没意义，直接写数组长度更清楚'],
-  ['swap(x, y)', '需要引用，不支持；写成三行：int t=x; x=y; y=t;'],
+  ['自己写的交换函数忘了加 &', 'void mySwap(int x, int y) 改不到外面；要写 int &x, int &y'],
   ['a[b[1]]', '支持嵌套下标，但下标越界会直接报错（比原生 C++ 严格）'],
 ];
 // 与原生 C++ 的完整差异对照表（三款游戏通用）
@@ -193,18 +304,18 @@ export const DIFF_TABLE = [
   ['死循环', '程序会挂住', '约 20 万步上限后中止', '不会卡死页面'],
   ['头文件', '任意 #include<x>', '只允许该游戏的唯一头文件', '写 iostream 直接报错'],
   ['宏 / 预处理', '#define、#pragma、#if 等', '支持 #include 与简单的 #define', '#pragma / #if / 带参宏不支持'],
-  ['标准库', 'std:: 全部可用', '内置 abs / min / max', 'vector / string / algorithm 等仍需自己写'],
+  ['标准库', 'std:: 全部可用', 'vector / map / queue / stack + abs / min / max / sqrt / pow', '没有 STL 算法（sort / reverse 需自己写）'],
   ['输入输出', 'cout / cin / printf', '支持 cout（调试用）', 'cin 和 printf 不支持；输出显示在「控制台」面板'],
-  ['可用类型', '内置 + 自定义类型', 'int/long/short/char/unsigned/bool/void/pair', '整数类型都按 int 处理'],
-  ['浮点数', 'float / double', '不支持', '只有整数；速度、进度已放大成整数'],
+  ['可用类型', '全部内置类型', 'int / double / bool / char / string / pair / struct / class / vector 等', '整数类型统一按 int 处理'],
+  ['浮点数', 'float / double', '支持', 'double 与 int 混算会自动升格为浮点'],
   ['字符类型', 'char', '支持', "'A' 会转成 65，可直接参与运算"],
-  ['字符串', 'std::string、字符字面量', '支持 "abc" 字面量', 'std::string 类型不支持；字符串只能用于 cout'],
+  ['字符串', 'std::string', '支持 string 类型与 "abc" 字面量', '有 size / length / substr / at / find / empty'],
   ['无符号类型', 'unsigned / size_t', '支持（等同 int）', '没有真正的无符号语义'],
   ['指针', 'int*、&、new、delete', '不支持', '无解引用、无取地址、无动态分配'],
-  ['引用', 'int&', '不支持', '参数一律值传递；swap(x,y) 会给提示'],
+  ['引用', 'int&', '支持（仅参数）', '可以写 void f(int &x)，函数内改 x 会影响调用方'],
   ['数组', 'int a[10]、std::vector', '支持 int a[10]; int a[]={1,2,3};', '长度 1–1000；[] 由初始化列表推断'],
-  ['结构体 / 类', 'struct / class', '不支持', '唯一复合类型是内置 pair'],
-  ['枚举', 'enum', '不支持', '用 int 常量自己约定'],
+  ['结构体 / 类', 'struct / class', '支持（字段 + 成员函数 + 构造函数）', '不支持继承、虚函数、静态成员'],
+  ['枚举', 'enum / enum class', '都支持', 'enum class 的成员要用 Enum::Value'],
   ['类型别名', 'typedef / using', '不支持', '—'],
   ['常量修饰', 'const / constexpr', '都支持', '—'],
   ['auto 推导', '支持', '支持', '必须带初始值，按值的类型推断'],
@@ -219,16 +330,16 @@ export const DIFF_TABLE = [
   ['位运算', '& | ^ ~ << >>', '支持', '按 32 位整数运算'],
   ['逗号声明', 'int a = 1, b = 2;', '支持', '—'],
   ['数字字面量', '十进制 / 0x / 0 / 0b / 1\'000', '全部支持', '后缀 u L LL 可写但无实际作用'],
-  ['类型转换', '(int)x、static_cast', '不支持', '—'],
+  ['类型转换', '(int)x、static_cast', '支持 (int)x / (double)x', 'static_cast 不支持'],
   ['自增自减', 'i++、--i', '支持（前缀/后缀均可）', '—'],
   ['复合赋值', '+= -= *= /= %= &= |= ^= <<= >>=', '全部支持', '—'],
   ['数组越界', '未定义行为', '直接报错并作废本次调用', '比 C++ 安全'],
-  ['函数', '支持', '支持（可递归，深度上限 100）', '返回 int / bool / pair / void'],
-  ['函数重载', '支持', '不支持', '同名函数报「重复定义」'],
-  ['默认参数', '支持', '不支持', '参数个数必须一致'],
+  ['函数', '支持', '支持（可递归，深度 200）', '返回值可以是任意类型'],
+  ['函数重载', '支持', '支持（按参数类型区分）', '参数类型完全相同时才算重复定义'],
+  ['默认参数', '支持', '支持', '—'],
   ['可变参数', '支持', '不支持', '—'],
-  ['lambda', '支持', '不支持', '写普通函数'],
-  ['模板', '支持', '不支持', '—'],
+  ['lambda', '支持', '不支持', '改写成普通函数'],
+  ['自定义模板', '支持', '不支持', '只有 vector / map / queue / stack 四个内置模板可以用'],
   ['函数指针', '支持', '不支持', '—'],
   ['命名空间', '任意 namespace', '只允许游戏规定的那一个', '不能用 using namespace'],
   ['异常', 'try / catch / throw', '不支持', '出错即本次调用失败'],
