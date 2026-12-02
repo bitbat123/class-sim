@@ -118,8 +118,55 @@ pair q = pair(x + 1, y);`,
   },
   {
     title: '12. cout 打印',
-    note: '输出显示在「控制台」面板，调试用。endl 表示换行。',
-    code: `cout << "x = " << 123 << endl;`,
+    note: '输出显示在「控制台」面板，调试用。endl 表示换行。<< 后面可以接任意表达式。',
+    code: `cout << "x = " << 123 << endl;
+int a = 2, b = 3;
+cout << "a+b=" << a + b << ", a*b=" << a * b << endl;`,
+  },
+  {
+    title: '13. 数组初始化列表',
+    note: '花括号一次填完；[] 留空表示长度由列表推断。没写的元素自动为 0。',
+    code: `int a[4] = {10, 20, 30};     // a[3] 自动是 0
+int b[] = {1, 2, 3, 4, 5};   // 长度自动推断成 5
+int n = sizeof(b);           // 20（每个 int 算 4 字节）`,
+  },
+  {
+    title: '14. 各种数字写法',
+    note: '十六进制、二进制、八进制、数字分隔符、整数后缀都支持。字符用单引号。',
+    code: `int hex = 0xFF;        // 255
+int bin = 0b1010;      // 10
+int oct = 010;         // 8
+int big = 1'000'000;   // 1000000
+long l = 100L;         // 后缀会忽略
+int c = 'A';           // 65
+int nl = '\\n';         // 10`,
+  },
+  {
+    title: '15. auto 与 constexpr',
+    note: 'auto 按初始值推断类型（必须给初值）；constexpr 等于 const，可以当数组长度。',
+    code: `auto x = 42;          // int
+auto flag = true;     // bool
+constexpr int N = 8;  // 常量，可当数组长度
+int board[N];`,
+  },
+  {
+    title: '16. 前缀自增 / 复合赋值',
+    note: '++i 和 i++ 都能用。位运算也有复合赋值。',
+    code: `int i = 5;
+int a = ++i;      // i 先加 1，a = 6
+int b = i++;      // b = 6，i 变成 7
+
+int m = 1;
+m <<= 4;          // 16
+m |= 3;           // 19
+m &= 0x0F;        // 3`,
+  },
+  {
+    title: '17. 内置 abs / min / max',
+    note: '不用 include 直接用，和原生 C++ 的 <cstdlib> / <algorithm> 一致。自己定义同名函数会覆盖内置。',
+    code: `cout << abs(-7) << endl;      // 7
+cout << min(3, 9) << endl;    // 3
+cout << max(3, 9) << endl;    // 9`,
   },
 ];
 
@@ -135,6 +182,9 @@ export const PITFALLS = [
   ['for (int i = 0; i < n; i++)', 'n 不能是运行期才定的大小（数组长度必须常量）'],
   ['float / double', '不支持小数，全部用整数'],
   ['pass / def / print', '这是 C++，不是 Python'],
+  ['sizeof(a) / sizeof(a[0])', '第二项能算但没意义，直接写数组长度更清楚'],
+  ['swap(x, y)', '需要引用，不支持；写成三行：int t=x; x=y; y=t;'],
+  ['a[b[1]]', '支持嵌套下标，但下标越界会直接报错（比原生 C++ 严格）'],
 ];
 // 与原生 C++ 的完整差异对照表（三款游戏通用）
 export const DIFF_TABLE = [
@@ -143,23 +193,23 @@ export const DIFF_TABLE = [
   ['死循环', '程序会挂住', '约 20 万步上限后中止', '不会卡死页面'],
   ['头文件', '任意 #include<x>', '只允许该游戏的唯一头文件', '写 iostream 直接报错'],
   ['宏 / 预处理', '#define、#pragma、#if 等', '支持 #include 与简单的 #define', '#pragma / #if / 带参宏不支持'],
-  ['标准库', 'std:: 全部可用', '完全没有标准库', '无 vector / string / algorithm'],
+  ['标准库', 'std:: 全部可用', '内置 abs / min / max', 'vector / string / algorithm 等仍需自己写'],
   ['输入输出', 'cout / cin / printf', '支持 cout（调试用）', 'cin 和 printf 不支持；输出显示在「控制台」面板'],
   ['可用类型', '内置 + 自定义类型', 'int/long/short/char/unsigned/bool/void/pair', '整数类型都按 int 处理'],
   ['浮点数', 'float / double', '不支持', '只有整数；速度、进度已放大成整数'],
-  ['字符类型', 'char', '不支持', '用 int'],
-  ['字符串', 'std::string、字符字面量', '不支持', '写 "abc" 或 \'a\' 报错'],
-  ['无符号类型', 'unsigned / size_t', '不支持', '全是普通 int'],
+  ['字符类型', 'char', '支持', "'A' 会转成 65，可直接参与运算"],
+  ['字符串', 'std::string、字符字面量', '支持 "abc" 字面量', 'std::string 类型不支持；字符串只能用于 cout'],
+  ['无符号类型', 'unsigned / size_t', '支持（等同 int）', '没有真正的无符号语义'],
   ['指针', 'int*、&、new、delete', '不支持', '无解引用、无取地址、无动态分配'],
-  ['引用', 'int&', '不支持', '参数一律值传递'],
-  ['数组', 'int a[10]、std::vector', '支持 int a[10]; 这类局部数组', '长度 1–1000，且长度必须是常量表达式'],
+  ['引用', 'int&', '不支持', '参数一律值传递；swap(x,y) 会给提示'],
+  ['数组', 'int a[10]、std::vector', '支持 int a[10]; int a[]={1,2,3};', '长度 1–1000；[] 由初始化列表推断'],
   ['结构体 / 类', 'struct / class', '不支持', '唯一复合类型是内置 pair'],
   ['枚举', 'enum', '不支持', '用 int 常量自己约定'],
   ['类型别名', 'typedef / using', '不支持', '—'],
-  ['常量修饰', 'const / constexpr', '支持 const', 'constexpr 不支持'],
-  ['auto 推导', '支持', '不支持', '必须写出类型'],
+  ['常量修饰', 'const / constexpr', '都支持', '—'],
+  ['auto 推导', '支持', '支持', '必须带初始值，按值的类型推断'],
   ['static / extern / inline', '支持', '不支持', '—'],
-  ['sizeof', '支持', '不支持', '—'],
+  ['sizeof', '支持', '支持', 'int / bool 按 4 字节；数组返回总字节数'],
   ['main 签名', 'int main(int argc, char** argv)', '必须 void main()', '不能带参数、不能 return 0'],
   ['main 调用次数', '启动时 1 次', '每回合 / 每帧 1 次', '要在每次调用里决定动作'],
   ['do-while', '支持', '支持', '—'],
@@ -168,9 +218,10 @@ export const DIFF_TABLE = [
   ['三元运算符', 'a ? b : c', '支持', '—'],
   ['位运算', '& | ^ ~ << >>', '支持', '按 32 位整数运算'],
   ['逗号声明', 'int a = 1, b = 2;', '支持', '—'],
+  ['数字字面量', '十进制 / 0x / 0 / 0b / 1\'000', '全部支持', '后缀 u L LL 可写但无实际作用'],
   ['类型转换', '(int)x、static_cast', '不支持', '—'],
-  ['自增自减', 'i++、--i', '支持（前缀/后缀均可）', '不区分返回值差异'],
-  ['复合赋值', '+= -= *= /= %=', '支持', '—'],
+  ['自增自减', 'i++、--i', '支持（前缀/后缀均可）', '—'],
+  ['复合赋值', '+= -= *= /= %= &= |= ^= <<= >>=', '全部支持', '—'],
   ['数组越界', '未定义行为', '直接报错并作废本次调用', '比 C++ 安全'],
   ['函数', '支持', '支持（可递归，深度上限 100）', '返回 int / bool / pair / void'],
   ['函数重载', '支持', '不支持', '同名函数报「重复定义」'],
@@ -308,7 +359,7 @@ export default function DocsPanel({ api }) {
                     </details>
                   ))}
 
-                  <h4>⚠️ 最容易写错的 10 处</h4>
+                  <h4>⚠️ 最容易写错的 {PITFALLS.length} 处</h4>
                   <table className="docs-table">
                     <thead><tr><th>你写的</th><th>为什么错</th></tr></thead>
                     <tbody>

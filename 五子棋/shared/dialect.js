@@ -41,10 +41,15 @@ const KEYWORDS = new Set([
   'int', 'bool', 'void', 'pair', 'string', 'long', 'short', 'char', 'unsigned', 'signed', 'size_t',
   'if', 'else', 'while', 'do', 'for', 'switch', 'case', 'default',
   'break', 'continue', 'return', 'const', 'true', 'false', 'cout', 'endl',
+  'auto', 'constexpr',
 ]);
-const OPS2 = ['<=', '>=', '==', '!=', '&&', '||', '+=', '-=', '*=', '/=', '%=', '<<', '>>', '++', '--'];
+const OPS3 = ['<<=', '>>='];
+const OPS2 = [
+  '<=', '>=', '==', '!=', '&&', '||', '+=', '-=', '*=', '/=', '%=', '<<', '>>', '++', '--',
+  '&=', '|=', '^=',
+];
 const OPS1 = '+-*/%<>=!(){}[];,.&|^~?:';
-const ASSIGN_OPS = ['=', '+=', '-=', '*=', '/=', '%='];
+const ASSIGN_OPS = ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>='];
 
 /** 把类型名归一化：long/short/char/unsigned → int */
 const normType = (t) => (INT_TYPES.has(t) ? 'int' : (t === 'string' ? 'string' : t));
@@ -123,7 +128,42 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
         i = j + 1;
         continue;
       }
-      if (c === "'") throw new DialectError('不支持字符字面量，请用数字（如 65 表示 A）', line);
+      // 字符字面量：'A' '\n' '\0' 按 C++ 规则转成整数编码
+      if (c === "'") {
+        let j = i + 1;
+        if (j >= n) throw new DialectError('字符字面量没有结束（缺少引号）', line);
+        let ch;
+        if (src[j] === '\\') {
+          const e = src[j + 1];
+          const ESC = { n: 10, t: 9, r: 13, '0': 0, '\\': 92, "'": 39, '"': 34 };
+          if (src[j + 1] === 'x') {
+            const m = src.slice(j + 2).match(/^[0-9a-fA-F]{1,2}/);
+            if (!m) throw new DialectError('\\x 后面要跟十六进制数', line);
+            ch = parseInt(m[0], 16);
+            j += 2 + m[0].length;
+          } else if (e === 'u' || e === 'U') {
+            const len = e === 'u' ? 4 : 8;
+            const hex = src.slice(j + 2, j + 2 + len);
+            if (!/^[0-9a-fA-F]+$/.test(hex) || hex.length !== len) {
+              throw new DialectError(`\\${e} 后面要跟 ${len} 位十六进制数`, line);
+            }
+            ch = parseInt(hex, 16);
+            j += 2 + len;
+          } else if (e in ESC) {
+            ch = ESC[e];
+            j += 2;
+          } else {
+            throw new DialectError(`不支持的转义 \\${e}`, line);
+          }
+        } else {
+          ch = src.charCodeAt(j);
+          j += 1;
+        }
+        if (src[j] !== "'") throw new DialectError("字符字面量只能有一个字符（多字符请用字符串 \"...\"）", line);
+        push('num', ch);
+        i = j + 1;
+        continue;
+      }
       if (isIdStart(c)) {
         let j = i;
         while (j < n && isIdChar(src[j])) j++;
@@ -149,11 +189,41 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
       }
       if (/[0-9]/.test(c)) {
         let j = i;
-        while (j < n && /[0-9]/.test(src[j])) j++;
-        push('num', Number(src.slice(i, j)));
+        let value;
+        // 0x / 0X 十六进制
+        if (c === '0' && (src[i + 1] === 'x' || src[i + 1] === 'X')) {
+          j = i + 2;
+          while (j < n && /[0-9a-fA-F]/.test(src[j])) j++;
+          if (j === i + 2) throw new DialectError('0x 后面要跟十六进制数字', line);
+          value = parseInt(src.slice(i + 2, j), 16);
+        } else if (c === '0' && (src[i + 1] === 'b' || src[i + 1] === 'B')) {
+          // 0b 二进制
+          j = i + 2;
+          while (j < n && /[01]/.test(src[j])) j++;
+          if (j === i + 2) throw new DialectError('0b 后面要跟二进制数字', line);
+          value = parseInt(src.slice(i + 2, j), 2);
+        } else if (c === '0' && /[0-7]/.test(src[i + 1] || '')) {
+          // 0 开头的八进制
+          j = i + 1;
+          while (j < n && /[0-7]/.test(src[j])) j++;
+          value = parseInt(src.slice(i, j), 8);
+        } else {
+          while (j < n && /[0-9]/.test(src[j])) j++;
+          // 1'000'000 这种数字分隔符
+          while (j + 1 < n && src[j] === "'" && /[0-9]/.test(src[j + 1])) {
+            j += 1;
+            while (j < n && /[0-9]/.test(src[j])) j++;
+          }
+          value = parseInt(src.slice(i, j).replace(/'/g, ''), 10);
+        }
+        // 整数后缀：u U l L ll LL ul 等
+        while (j < n && /[uUlL]/.test(src[j])) j++;
+        push('num', value);
         i = j;
         continue;
       }
+      const three = src.slice(i, i + 3);
+      if (OPS3.includes(three)) { push('op', three); i += 3; continue; }
       const two = src.slice(i, i + 2);
       if (OPS2.includes(two)) { push('op', two); i += 2; continue; }
       if (OPS1.includes(c)) { push('op', c); i++; continue; }
@@ -191,14 +261,22 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
       this.p++;
       return t.v;
     }
-    /** 是否是类型名起始（含 const 前缀与类型别名） */
+    /** 是否是类型名起始（含 const / constexpr / auto 前缀） */
     atType() {
       const t = this.peek();
-      return t.t === 'kw' && (TYPES.has(t.v) || INT_TYPES.has(t.v) || t.v === 'const');
+      return t.t === 'kw' && (TYPES.has(t.v) || INT_TYPES.has(t.v) || t.v === 'const' || t.v === 'constexpr' || t.v === 'auto');
     }
     readType() {
       let isConst = false;
-      while (this.isKw('const')) { isConst = true; this.p++; }
+      while (this.isKw('const') || this.isKw('constexpr')) {
+        isConst = true;
+        this.p++;
+      }
+      // auto：类型等到初始化时再定
+      if (this.isKw('auto')) {
+        this.p++;
+        return { type: 'auto', isConst };
+      }
       let t = this.next();
       const names = [t.v];
       // long long / unsigned int 之类的两段类型
@@ -253,31 +331,63 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
       return { type, name, params, body, line };
     }
 
-    /** 变量声明（支持 int a[10]; 与 const） */
+    /** 变量声明（支持 int a[10]; / int a[] = {1,2,3}; / auto x = 5;） */
     varRest(type, name, line, isConst = false) {
       if (type === 'void') this.fail('变量不能是 void', { line });
       let arraySize = null;
+      let initList = null;
       if (this.isOp('[')) {
         this.p++;
-        const sizeExpr = this.expr();
-        this.expectOp(']');
-        arraySize = sizeExpr;
+        // int a[] = {1,2,3};  空括号表示长度由初始化列表推断
+        if (this.isOp(']')) {
+          this.p++;
+          arraySize = { k: 'lit', v: 0, line };   // 0 = 待推断
+        } else {
+          const sizeExpr = this.expr();
+          this.expectOp(']');
+          arraySize = sizeExpr;
+        }
       }
       let init = null;
-      if (this.accept('=')) init = this.expr();
+      if (this.accept('=')) {
+        // {1, 2, 3} 初始化列表（C++11 花括号与 C 风格都接受）
+        if (this.isOp('{')) {
+          this.p++;
+          const items = [];
+          if (!this.isOp('}')) {
+            do { items.push(this.expr()); } while (this.accept(','));
+          }
+          this.expectOp('}');
+          initList = items;
+        } else {
+          init = this.expr();
+        }
+      }
       // 支持 int a = 1, b = 2, c; 这种一行多个声明
-      const decls = [{ k: 'decl', type, name, init, line, isConst, arraySize }];
+      const decls = [{ k: 'decl', type, name, init, initList, line, isConst, arraySize }];
       while (this.accept(',')) {
         const n2 = this.ident();
         let size2 = null;
+        let list2 = null;
         if (this.isOp('[')) {
           this.p++;
-          size2 = this.expr();
-          this.expectOp(']');
+          if (this.isOp(']')) { this.p++; size2 = { k: 'lit', v: 0, line }; }
+          else { size2 = this.expr(); this.expectOp(']'); }
         }
         let init2 = null;
-        if (this.accept('=')) init2 = this.expr();
-        decls.push({ k: 'decl', type, name: n2, init: init2, line, isConst, arraySize: size2 });
+        if (this.accept('=')) {
+          if (this.isOp('{')) {
+            this.p++;
+            list2 = [];
+            if (!this.isOp('}')) {
+              do { list2.push(this.expr()); } while (this.accept(','));
+            }
+            this.expectOp('}');
+          } else {
+            init2 = this.expr();
+          }
+        }
+        decls.push({ k: 'decl', type, name: n2, init: init2, initList: list2, line, isConst, arraySize: size2 });
       }
       this.expectOp(';');
       return decls.length === 1 ? decls[0] : { k: 'decls', list: decls, line };
@@ -303,7 +413,14 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
       if (this.isKw('cout')) {
         this.p++;
         const parts = [];
-        while (this.accept('<<')) parts.push(this.binary(9));
+        // cout 的 << 是「流插入」，优先级低于算术/比较/逻辑运算。
+        // inCout 让二元层不再把 << 当左移吃掉，从而正确分段。
+        this.inCout = true;
+        try {
+          while (this.accept('<<')) parts.push(this.ternary());
+        } finally {
+          this.inCout = false;
+        }
         this.expectOp(';');
         if (!parts.length) this.fail('cout 后面要写 << 表达式', t);
         return { k: 'cout', parts, line: t.line };
@@ -437,6 +554,8 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
       let left = this.binary(level + 1);
       for (;;) {
         const t = this.peek();
+        // 在 cout 里，<< 是流插入而不是左移，所以不给二元层吃掉
+        if (this.inCout && LEVELS[level].includes('<<') && t.t === 'op' && (t.v === '<<' || t.v === '>>')) break;
         if (t.t === 'op' && LEVELS[level].includes(t.v)) {
           this.p++;
           const right = this.binary(level + 1);
@@ -448,9 +567,20 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
 
     unary() {
       const t = this.peek();
-      if (t.t === 'op' && ['-', '!', '~'].includes(t.v)) {
+      // 前缀 ++ / --（原生 C++ 允许 ++i 作为表达式）
+      if (t.t === 'op' && (t.v === '++' || t.v === '--')) {
         this.p++;
-        return { k: 'un', op: t.v, a: this.unary(), line: t.line };
+        const target = this.unary();
+        if (target.k !== 'name' && target.k !== 'host' && target.k !== 'index') {
+          this.fail('++ / -- 只能用在变量上', t);
+        }
+        return { k: 'assign', op: t.v === '++' ? '+=' : '-=', target, value: { k: 'lit', v: 1, line: t.line }, line: t.line };
+      }
+      if (t.t === 'op' && ['-', '!', '~', '+'].includes(t.v)) {
+        this.p++;
+        const operand = this.unary();
+        if (t.v === '+') return operand;   // 一元 + 是无操作
+        return { k: 'un', op: t.v, a: operand, line: t.line };
       }
       return this.postfix();
     }
@@ -514,6 +644,23 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
         this.expectOp(')');
         return { k: 'pairLit', a, b, line: t.line };
       }
+      // sizeof(expr) / sizeof 类型 —— 按 C++ 语义返回字节数，这里 int 一律 4 字节
+      if (t.t === 'id' && t.v === 'sizeof') {
+        if (this.isOp('(')) {
+          this.p++;
+          // sizeof(int) 这种类型形式
+          if (this.atType()) {
+            this.readType();
+            this.expectOp(')');
+            return { k: 'lit', v: 4, line: t.line };
+          }
+          const inner = this.expr();
+          this.expectOp(')');
+          return { k: 'sizeof', a: inner, line: t.line };
+        }
+        const inner = this.unary();
+        return { k: 'sizeof', a: inner, line: t.line };
+      }
       if (t.t === 'id') {
         if (t.v.startsWith(`${NS}::`)) return { k: 'host', name: t.v.slice(NS.length + 2), line: t.line };
         return { k: 'name', name: t.v, line: t.line };
@@ -551,6 +698,23 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
     if (type === 'string') return '';
     return undefined;
   }
+
+  /**
+   * 内置标准库函数：不用 include，直接就能调，和原生 C++ 的 <cstdlib>/<algorithm> 对齐。
+   * 用户如果自己定义了同名函数，以用户的为准。
+   */
+  const BUILTINS = {
+    // <cstdlib>
+    abs: (a, vm, line) => Math.abs(vm.needInt(a[0], line)),
+    labs: (a, vm, line) => Math.abs(vm.needInt(a[0], line)),
+    // <algorithm>
+    min: (a, vm, line) => Math.min(vm.needInt(a[0], line), vm.needInt(a[1], line)),
+    max: (a, vm, line) => Math.max(vm.needInt(a[0], line), vm.needInt(a[1], line)),
+    // <utility>: swap(a, b) 需要引用语义，这里不支持，给出明确提示
+    swap: (a, vm, line) => {
+      vm.fail('swap(x, y) 需要引用参数，本解释器不支持。请写成三行：int t = x; x = y; y = t;', line);
+    },
+  };
 
   class Interpreter {
     constructor(ast) {
@@ -688,14 +852,48 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
           const scope = this.env[this.env.length - 1];
           if (scope.has(s.name)) this.fail(`变量 ${s.name} 已经定义过了`, s.line);
           let value;
-          if (s.arraySize) {
-            const size = this.needInt(this.eval(s.arraySize), s.line);
-            if (size <= 0 || size > 1000) this.fail(`数组长度必须在 1–1000 之间（当前 ${size}）`, s.line);
-            value = { array: Array.from({ length: size }, () => defaultOf(s.type)), elemType: s.type };
-          } else {
-            value = s.init ? this.coerce(s.type, this.eval(s.init), s.line) : defaultOf(s.type);
+          let declType = s.type;
+          // auto：先求一次初始值，按它的类型定变量类型
+          let probed;
+          if (declType === 'auto') {
+            if (s.initList) {
+              declType = 'int';
+            } else if (s.init) {
+              probed = this.eval(s.init);
+              if (typeof probed === 'boolean') declType = 'bool';
+              else if (typeof probed === 'string') declType = 'string';
+              else if (probed instanceof Pair) declType = 'pair';
+              else declType = 'int';
+            } else {
+              this.fail('auto 必须带初始值才能推断类型', s.line);
+            }
           }
-          scope.set(s.name, { type: s.type, value, isConst: s.isConst });
+          if (s.arraySize || s.initList) {
+            let size;
+            if (s.arraySize) {
+              const raw = this.needInt(this.eval(s.arraySize), s.line);
+              size = raw === 0 ? (s.initList ? s.initList.length : 0) : raw;   // 0 表示 [] 待推断
+            } else {
+              size = s.initList ? s.initList.length : 0;
+            }
+            if (size <= 0 || size > 1000) this.fail(`数组长度必须在 1–1000 之间（当前 ${size}）`, s.line);
+            const elemType = declType;
+            const arr = Array.from({ length: size }, () => defaultOf(elemType));
+            if (s.initList) {
+              if (s.initList.length > size) {
+                this.fail(`初始化列表有 ${s.initList.length} 项，超过数组长度 ${size}`, s.line);
+              }
+              s.initList.forEach((item, i) => { arr[i] = this.coerce(elemType, this.eval(item), s.line); });
+            }
+            value = { array: arr, elemType };
+          } else if (probed !== undefined) {
+            value = this.coerce(declType, probed, s.line);
+          } else if (s.init) {
+            value = this.coerce(declType, this.eval(s.init), s.line);
+          } else {
+            value = defaultOf(declType);
+          }
+          scope.set(s.name, { type: declType, value, isConst: s.isConst });
           return null;
         }
         case 'cout': {
@@ -844,7 +1042,17 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
         case 'call': {
           const args = e.args.map((a) => this.eval(a));
           if (e.builtin) return this.host.call(e.name, args, e.line);
+          // 内置的标准库函数：即使没定义也能用，和原生 C++ 一致
+          if (!this.ast.funcs[e.name] && BUILTINS[e.name]) {
+            return BUILTINS[e.name](args, this, e.line);
+          }
           return this.callUser(e.name, args, e.line);
+        }
+        case 'sizeof': {
+          const v = this.eval(e.a);
+          if (v && Array.isArray(v.array)) return v.array.length * 4;
+          if (Array.isArray(v)) return v.length * 4;
+          return 4;   // int / bool 都按 4 字节
         }
         case 'index': {
           const arr = this.eval(e.a);
@@ -906,9 +1114,19 @@ export function createDialect({ namespace, header, timeLimitMs = TIME_LIMIT_MS, 
       }
     }
 
+    /** 把复合赋值运算符拆成基础运算符：<<= → <<，&= → & ... */
+    assignOpBase(op) {
+      const map = {
+        '+=': '+', '-=': '-', '*=': '*', '/=': '/', '%=': '%',
+        '&=': '&', '|=': '|', '^=': '^', '<<=': '<<', '>>=': '>>',
+      };
+      return map[op] || null;
+    }
+
     assign(e) {
       const value = this.eval(e.value);
-      const op = e.op === '=' ? null : e.op.slice(0, 1);
+      const op = e.op === '=' ? null : this.assignOpBase(e.op);
+      if (e.op !== '=' && !op) this.fail(`不支持的赋值运算符 ${e.op}`, e.line);
 
       // 数组元素赋值
       if (e.target.k === 'index') {
