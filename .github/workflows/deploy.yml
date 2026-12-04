@@ -35,6 +35,7 @@ jobs:
             地铁设计器/package-lock.json
             自制游戏/package-lock.json
             ai/package-lock.json
+            pathforge/package-lock.json
 
       # ---- 班主任模拟器 ----
       - name: Install (class-teacher)
@@ -107,10 +108,19 @@ jobs:
         working-directory: ai
         run: npm run build
 
+
+      # ---- PathForge（改路塔防）----
+      - name: Install (pathforge)
+        working-directory: pathforge
+        run: npm ci
+
+      - name: Build (pathforge)
+        working-directory: pathforge
+        run: npm run build
       # 这个仓库发布在 /class-sim/，所以产物根目录就是它本身
       - name: Assemble site
         run: |
-          mkdir -p site/bomb-contest site/gomoku site/racing site/chat site/metro site/custom-games site/ai
+          mkdir -p site/bomb-contest site/gomoku site/racing site/chat site/metro site/custom-games site/ai site/pathforge
           cp -r 班主任模拟器/dist/. site/
           cp -r 炸弹人大赛/dist/. site/bomb-contest/
           cp -r 五子棋/dist/. site/gomoku/
@@ -119,6 +129,7 @@ jobs:
           cp -r 地铁设计器/dist/. site/metro/
           cp -r 自制游戏/dist/. site/custom-games/
           cp -r ai/dist/. site/ai/
+          cp -r pathforge/dist/. site/pathforge/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
