@@ -20,3 +20,6 @@ _preview_site
 # 临时诊断目录
 _p2/
 _pdiag/
+
+# 临时重触发目录
+_retrigger*/
