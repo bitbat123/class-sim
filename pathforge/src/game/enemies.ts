@@ -12,6 +12,13 @@ export interface EnemyDef {
   color: string;
   flying: boolean;
   desc: string;
+  /** 初始护盾 */
+  shield?: number;
+  /** 治疗者：每 healCd 秒给范围内友军回 healAmount */
+  healCd?: number;
+  healAmount?: number;
+  /** 隐形 */
+  invisible?: boolean;
 }
 
 export const ENEMIES: EnemyDef[] = [
@@ -39,11 +46,29 @@ export const ENEMIES: EnemyDef[] = [
     kind: 'boss', name: 'BOSS', hp: 1500, speed: 0.55, armor: 0.2, gold: 250,
     radius: 20, color: '#ef4444', flying: false, desc: '每 5 秒召唤 2 个小兵',
   },
+  // ---------- 新增 3 种 ----------
+  {
+    kind: 'shielded', name: '盾卫', hp: 80, speed: 1.2, armor: 0.15, gold: 18,
+    radius: 13, color: '#64748b', flying: false,
+    desc: '自带 120 护盾，护盾破了才掉血', shield: 120,
+  },
+  {
+    kind: 'healer', name: '治疗者', hp: 70, speed: 1.3, armor: 0, gold: 20,
+    radius: 11, color: '#4ade80', flying: false,
+    desc: '每 2 秒给周围 2 格内的怪回 25 血，优先集火它',
+    healCd: 2, healAmount: 25,
+  },
+  {
+    kind: 'ghost', name: '隐身怪', hp: 55, speed: 2.2, armor: 0, gold: 14,
+    radius: 11, color: '#a5b4fc', flying: false,
+    desc: '半透明，塔仍能攻击但玩家很难看清，用冰塔减速它',
+    invisible: true,
+  },
 ];
 
 export const ENEMY_BY_KIND = new Map(ENEMIES.map((e) => [e.kind, e]));
 
-/** 每波血量倍率：×1.1^(波次-1) */
+/** 每波血量倍率 */
 export function hpScale(wave: number): number {
   return Math.pow(1.06, wave - 1);   // 每波 +6%，保证 15 波全程可玩
 }
@@ -54,11 +79,14 @@ export function makeEnemy(
 ): Enemy {
   const def = ENEMY_BY_KIND.get(kind)!;
   const hp = Math.round(def.hp * hpScale(wave));
+  const shield = Math.round((def.shield ?? 0) * hpScale(wave));
   return {
     id,
     kind,
     hp,
     maxHp: hp,
+    shield,
+    maxShield: shield,
     px,
     py,
     progress: 0,
@@ -70,6 +98,9 @@ export function makeEnemy(
     poisonDps: 0,
     poisonUntil: 0,
     flying: def.flying,
+    invisible: def.invisible,
+    healCd: def.healCd,
+    healAmount: def.healAmount,
     portalCd: 0,
     dead: false,
     leaked: false,

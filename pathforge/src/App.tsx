@@ -3,6 +3,7 @@ import GameCanvas from './components/GameCanvas';
 import BuildPanel from './components/BuildPanel';
 import HUD from './components/HUD';
 import WavePreview from './components/WavePreview';
+import LevelSelect from './components/LevelSelect';
 import { useGame } from './store/gameStore';
 
 export default function App() {
@@ -10,36 +11,37 @@ export default function App() {
   const clickCell = useGame((s) => s.clickCell);
   const setBuildMode = useGame((s) => s.setBuildMode);
   const togglePause = useGame((s) => s.togglePause);
+  const cycleSpeed = useGame((s) => s.cycleSpeed);
 
   const onCellClick = useCallback((x: number, y: number) => clickCell(x, y), [clickCell]);
   const onCancel = useCallback(() => setBuildMode({ kind: 'none' }), [setBuildMode]);
 
-  // 打开页面默认暂停：玩家先看完说明、造好塔，再点「继续」或按空格开始。
-  // 否则一打开页面就在倒计时，容易还没反应过来就漏怪。
-  useEffect(() => {
-    const g = useGame.getState().game;
-    if (g.phase === 'idle' && !g.paused) {
-      g.paused = true;
-      useGame.getState().sync();
-    }
-  }, []);
-
-  // ESC 取消选择，空格暂停
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const st = useGame.getState();
       if (e.key === 'Escape') {
         onCancel();
-        useGame.getState().setSelected(null);
+        st.setSelected(null);
+        st.setShowLevels(false);
       } else if (e.code === 'Space') {
         e.preventDefault();
         togglePause();
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        cycleSpeed();
+      } else if (e.key >= '1' && e.key <= '9') {
+        // 数字键快速选塔
+        const map = ['arrow', 'cannon', 'frost', 'poison', 'laser', 'chain', 'missile', 'aura', 'lava'] as const;
+        const k = map[Number(e.key) - 1];
+        if (k) st.setBuildMode({ kind: 'tower', tower: k });
+      } else if (e.key === '0') {
+        st.setBuildMode({ kind: 'terrain', cell: 'Wall' as never });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel, togglePause]);
+  }, [onCancel, togglePause, cycleSpeed]);
 
-  // 建造失败抖动
   const shake = shakeAt > 0 && Date.now() - shakeAt < 320;
 
   return (
@@ -65,9 +67,11 @@ export default function App() {
       <BuildPanel />
 
       <footer className="tips">
-        <span>左键放置 · 右键 / ESC 取消 · 空格暂停</span>
-        <span>塔不会自己打远处的怪 —— 用墙和沼泽把怪赶到塔的射程里</span>
+        <span>左键放置 · 右键/ESC 取消 · 空格暂停 · Tab 变速 · 1-9 选塔</span>
+        <span>塔不会自己打远处的怪 —— 用墙和沼泽把怪赶进塔的射程里</span>
       </footer>
+
+      <LevelSelect />
     </div>
   );
 }

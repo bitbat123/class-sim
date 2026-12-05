@@ -1,11 +1,10 @@
 // Canvas 渲染：从 store 的 game 对象直接读数据，rAF 每帧重画。
-// 关键：不在 React state 里存怪物坐标，避免每帧 setState 卡顿。
 import { useEffect, useRef } from 'react';
 import { useGame, readFrame } from '../store/gameStore';
 import {
   CELL, CellType, COLS, H, ROWS, W, type Pt,
 } from '../game/types';
-import { CELL_COLOR, CELL_GRID_LINE, TERRAIN_BY_CELL } from '../game/terrain';
+import { CELL_COLOR, CELL_GRID_LINE } from '../game/terrain';
 import { TOWER_BY_KIND, towerRangeAt } from '../game/towers';
 import { ENEMY_BY_KIND } from '../game/enemies';
 import { wouldBlock } from '../game/engine';
@@ -28,7 +27,6 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
   useEffect(() => { modeRef.current = buildMode; }, [buildMode]);
   useEffect(() => { selRef.current = selected; }, [selected]);
 
-  // 主循环
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -47,18 +45,14 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
       const last = lastRef.current || t;
       let dt = (t - last) / 1000;
       lastRef.current = t;
-      if (dt > 0.1) dt = 0.1;   // 切标签页回来不要瞬移
-
-      // 推进逻辑
+      if (dt > 0.1) dt = 0.1;
       useGame.getState().tickFrame(dt);
-
       draw(ctx);
     };
     rafRef.current = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafRef.current);
   }, []);
 
-  // 每 100ms 同步 UI 快照
   useEffect(() => {
     const t = setInterval(() => useGame.getState().sync(), 100);
     return () => clearInterval(t);
@@ -74,7 +68,7 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
     ctx.fillStyle = '#020617';
     ctx.fillRect(0, 0, W, H);
 
-    // ---- 网格底 ----
+    // ---- 格子 ----
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
         const c = f.grid[y][x];
@@ -83,7 +77,6 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
         ctx.fillStyle = CELL_COLOR[c.type] || '#0f172a';
         ctx.fillRect(px, py, CELL, CELL);
 
-        // 沼泽加点纹理
         if (c.type === CellType.Swamp) {
           ctx.fillStyle = 'rgba(74,222,128,0.25)';
           for (let i = 0; i < 3; i++) {
@@ -92,7 +85,42 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
             ctx.fill();
           }
         }
-        // 传送门
+        if (c.type === CellType.Conveyor) {
+          const off = (f.time * 60) % 16;
+          ctx.strokeStyle = 'rgba(34,211,238,0.7)';
+          ctx.lineWidth = 2;
+          for (let i = -1; i < 3; i++) {
+            const ax = px + 6 + i * 13 + off;
+            if (ax < px + 2 || ax > px + CELL - 4) continue;
+            ctx.beginPath();
+            ctx.moveTo(ax, py + 14);
+            ctx.lineTo(ax + 5, py + 20);
+            ctx.lineTo(ax, py + 26);
+            ctx.stroke();
+          }
+        }
+        if (c.type === CellType.Spike) {
+          ctx.fillStyle = 'rgba(248,113,113,0.75)';
+          for (let i = 0; i < 3; i++) {
+            for (let j = 0; j < 3; j++) {
+              ctx.beginPath();
+              ctx.moveTo(px + 8 + i * 12, py + 8 + j * 12);
+              ctx.lineTo(px + 12 + i * 12, py + 14 + j * 12);
+              ctx.lineTo(px + 16 + i * 12, py + 8 + j * 12);
+              ctx.fill();
+            }
+          }
+        }
+        if (c.type === CellType.Node) {
+          const pulse = 0.5 + 0.5 * Math.sin(f.time * 3);
+          ctx.fillStyle = `rgba(251,191,36,${0.25 + pulse * 0.3})`;
+          ctx.beginPath();
+          ctx.arc(px + CELL / 2, py + CELL / 2, 10 + pulse * 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
         if (c.type === CellType.Portal) {
           const cx = px + CELL / 2;
           const cy = py + CELL / 2;
@@ -111,7 +139,6 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
             ctx.fillText(String.fromCharCode(65 + (c.portalGroup % 26)), cx, py + 11);
           }
         }
-        // 出生点 / 基地
         if (c.type === CellType.Spawn) {
           ctx.fillStyle = 'rgba(255,255,255,0.85)';
           ctx.font = 'bold 18px sans-serif';
@@ -145,9 +172,9 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
       ctx.stroke();
     }
 
-    // ---- 路径高亮 ----
+    // ---- 路径 ----
     if (f.path && f.path.length > 1) {
-      ctx.strokeStyle = 'rgba(250,204,21,0.55)';
+      ctx.strokeStyle = 'rgba(250,204,21,0.5)';
       ctx.lineWidth = 6;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
@@ -160,7 +187,6 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
         else ctx.lineTo(cx, cy);
       }
       ctx.stroke();
-      // 虚线中心
       ctx.strokeStyle = 'rgba(253,224,71,0.95)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([6, 6]);
@@ -174,7 +200,6 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
       if (!def) continue;
       const cx = (t.x + 0.5) * CELL;
       const cy = (t.y + 0.5) * CELL;
-      // 射程圈（选中或悬停时画）
       const highlight = (sel && sel.x === t.x && sel.y === t.y)
         || (hov && hov.x === t.x && hov.y === t.y);
       if (highlight) {
@@ -186,16 +211,23 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
         ctx.fill();
         ctx.stroke();
       }
+      if (t.kind === 'aura') {
+        const pulse = 0.5 + 0.5 * Math.sin(f.time * 2 + t.id);
+        ctx.strokeStyle = `rgba(251,191,36,${0.3 + pulse * 0.3})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, towerRangeAt('aura', t.level) * CELL, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.fillStyle = def.color;
       ctx.beginPath();
       ctx.roundRect(t.x * CELL + 5, t.y * CELL + 5, CELL - 10, CELL - 10, 6);
       ctx.fill();
       ctx.fillStyle = '#0b1220';
-      ctx.font = 'bold 16px sans-serif';
+      ctx.font = 'bold 15px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(def.icon, cx, cy + 1);
-      // 等级点
       for (let i = 0; i < t.level; i++) {
         ctx.fillStyle = '#fbbf24';
         ctx.beginPath();
@@ -208,17 +240,25 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
     for (const e of f.enemies) {
       const def = ENEMY_BY_KIND.get(e.kind);
       if (!def) continue;
-      // 阴影
+      if (e.invisible) ctx.globalAlpha = 0.45;
+
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.beginPath();
       ctx.ellipse(e.px, e.py + 4, def.radius * 0.9, def.radius * 0.45, 0, 0, Math.PI * 2);
       ctx.fill();
-      // 本体
+
       ctx.fillStyle = e.flash > 0.1 ? '#ffffff' : def.color;
       ctx.beginPath();
       ctx.arc(e.px, e.py, def.radius, 0, Math.PI * 2);
       ctx.fill();
-      // 减速标记
+
+      if (e.shield > 0) {
+        ctx.strokeStyle = 'rgba(147,197,253,0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(e.px, e.py, def.radius + 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       if (e.slowFactor < 1) {
         ctx.strokeStyle = '#67e8f9';
         ctx.lineWidth = 2;
@@ -226,14 +266,12 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
         ctx.arc(e.px, e.py, def.radius + 2.5, 0, Math.PI * 2);
         ctx.stroke();
       }
-      // 中毒标记
       if (e.poisonUntil > f.time) {
         ctx.fillStyle = 'rgba(163,230,53,0.55)';
         ctx.beginPath();
         ctx.arc(e.px, e.py - def.radius - 4, 2.5, 0, Math.PI * 2);
         ctx.fill();
       }
-      // 飞行标记
       if (e.flying) {
         ctx.strokeStyle = 'rgba(34,211,238,0.7)';
         ctx.lineWidth = 1;
@@ -241,30 +279,67 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
         ctx.arc(e.px, e.py, def.radius + 4, 0, Math.PI * 2);
         ctx.stroke();
       }
-      // 血条
-      if (e.hp < e.maxHp) {
-        const bw = def.radius * 2.2;
-        const pct = Math.max(0, e.hp / e.maxHp);
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.fillRect(e.px - bw / 2, e.py - def.radius - 9, bw, 4);
-        ctx.fillStyle = pct > 0.5 ? '#22c55e' : pct > 0.25 ? '#fbbf24' : '#ef4444';
-        ctx.fillRect(e.px - bw / 2, e.py - def.radius - 9, bw * pct, 4);
+      if (e.kind === 'healer') {
+        ctx.fillStyle = '#22c55e';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('+', e.px, e.py - def.radius - 6);
       }
+
+      if (e.hp < e.maxHp || e.shield > 0) {
+        const bw = def.radius * 2.4;
+        const pct = Math.max(0, e.hp / e.maxHp);
+        ctx.fillStyle = 'rgba(0,0,0,0.65)';
+        ctx.fillRect(e.px - bw / 2, e.py - def.radius - 10, bw, 4);
+        ctx.fillStyle = pct > 0.5 ? '#22c55e' : pct > 0.25 ? '#fbbf24' : '#ef4444';
+        ctx.fillRect(e.px - bw / 2, e.py - def.radius - 10, bw * pct, 4);
+        if (e.maxShield > 0) {
+          const sp = Math.max(0, e.shield / e.maxShield);
+          ctx.fillStyle = 'rgba(0,0,0,0.65)';
+          ctx.fillRect(e.px - bw / 2, e.py - def.radius - 15, bw, 3);
+          ctx.fillStyle = '#93c5fd';
+          ctx.fillRect(e.px - bw / 2, e.py - def.radius - 15, bw * sp, 3);
+        }
+      }
+      ctx.globalAlpha = 1;
     }
 
     // ---- 弹道 ----
     for (const p of f.projectiles) {
       const x = p.x + (p.tx - p.x) * p.t;
       const y = p.y + (p.ty - p.y) * p.t;
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - (p.tx - p.x) * 0.12, y - (p.ty - p.y) * 0.12);
-      ctx.stroke();
+      if (p.homing) {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(x, y, p.size ?? 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - (p.tx - p.x) * 0.12, y - (p.ty - p.y) * 0.12);
+        ctx.stroke();
+      }
     }
 
-    // ---- 爆炸特效 ----
+    // ---- 闪电/激光 ----
+    for (const b of f.beams) {
+      ctx.globalAlpha = Math.max(0, b.t);
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = b.width;
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      if (b.jitter) for (const j of b.jitter) ctx.lineTo(j.x, j.y);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+    }
+
+    // ---- 爆炸 ----
     for (const ef of f.effects) {
       ctx.strokeStyle = ef.color;
       ctx.globalAlpha = 1 - ef.t;
@@ -301,7 +376,6 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
       ctx.fillStyle = color.replace('0.9', '0.18').replace('0.95', '0.18');
       ctx.fillRect(px, py, CELL, CELL);
 
-      // 塔的射程预览
       if (mode.kind === 'tower' && ok) {
         const def = TOWER_BY_KIND.get(mode.tower);
         if (def) {
@@ -323,20 +397,31 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
       ctx.strokeRect(sel.x * CELL + 1.5, sel.y * CELL + 1.5, CELL - 3, CELL - 3);
     }
 
-    // ---- 漏怪红闪 ----
+    // ---- 红闪 ----
     if (f.flash > 0.01) {
       ctx.fillStyle = `rgba(239,68,68,${f.flash * 0.28})`;
       ctx.fillRect(0, 0, W, H);
+    }
+
+    // ---- 暂停遮罩 ----
+    if (f.paused) {
+      ctx.fillStyle = 'rgba(2,6,23,0.35)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(226,232,240,0.9)';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('已暂停 · 按空格继续', W / 2, H / 2);
     }
   }
 
   function toCell(ev: React.MouseEvent<HTMLCanvasElement>): Pt {
     const rect = ev.currentTarget.getBoundingClientRect();
-    const x = Math.floor((ev.clientX - rect.left) / CELL);
-    const y = Math.floor((ev.clientY - rect.top) / CELL);
-    return { x, y };
+    return {
+      x: Math.floor((ev.clientX - rect.left) / CELL),
+      y: Math.floor((ev.clientY - rect.top) / CELL),
+    };
   }
-
 
   return (
     <canvas

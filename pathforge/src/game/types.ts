@@ -16,13 +16,23 @@ export enum CellType {
   Spawn = 'Spawn',
   Base = 'Base',
   Tower = 'Tower',
+  /** 传送带：加速通行 */
+  Conveyor = 'Conveyor',
+  /** 尖刺：可通行但对经过的怪造成伤害 */
+  Spike = 'Spike',
+  /** 能量节点：增强周围塔 */
+  Node = 'Node',
 }
 
 export type Pt = { x: number; y: number };
 
-export type TowerKind = 'arrow' | 'cannon' | 'frost' | 'poison';
+export type TowerKind =
+  | 'arrow' | 'cannon' | 'frost' | 'poison'
+  | 'laser' | 'chain' | 'missile' | 'aura' | 'lava' | 'glacier';
 
-export type EnemyKind = 'grunt' | 'runner' | 'tank' | 'splitter' | 'flyer' | 'boss';
+export type EnemyKind =
+  | 'grunt' | 'runner' | 'tank' | 'splitter' | 'flyer' | 'boss'
+  | 'shielded' | 'healer' | 'ghost';
 
 export type BuildMode =
   | { kind: 'none' }
@@ -39,6 +49,14 @@ export interface Tower {
   kind: TowerKind;
   level: number;
   cooldown: number;
+  /** 累计造成的伤害（用于统计） */
+  dealt: number;
+  /** 累计击杀 */
+  kills: number;
+  /** 本帧是否有可攻击目标（用于画激光） */
+  firing?: boolean;
+  /** 激光/闪电的目标坐标 */
+  beamTo?: { x: number; y: number } | null;
 }
 
 export interface Enemy {
@@ -46,6 +64,9 @@ export interface Enemy {
   kind: EnemyKind;
   hp: number;
   maxHp: number;
+  /** 护盾值（先扣护盾再扣血） */
+  shield: number;
+  maxShield: number;
   /** 世界坐标（像素） */
   px: number;
   py: number;
@@ -64,6 +85,11 @@ export interface Enemy {
   poisonUntil: number;
   /** 是否为飞行单位 */
   flying: boolean;
+  /** 是否隐形（只有靠近塔才可见，塔也能打） */
+  invisible?: boolean;
+  /** 治疗者：每 X 秒给周围怪回血 */
+  healCd?: number;
+  healAmount?: number;
   /** 传送门冷却 */
   portalCd: number;
   /** 死亡标记（本帧内移除） */
@@ -85,6 +111,10 @@ export interface Projectile {
   t: number;          // 0..1 进度
   speed: number;      // 每秒进度
   color: string;
+  /** 追踪弹：每帧更新目标 */
+  homing?: boolean;
+  targetId?: number;
+  size?: number;
 }
 
 export interface Effect {
@@ -95,6 +125,22 @@ export interface Effect {
   maxR: number;
   t: number;
   color: string;
+  /** 环形向外 / 向内收缩 */
+  shrink?: boolean;
+}
+
+/** 闪电/激光的瞬时线段（画一帧） */
+export interface Beam {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color: string;
+  t: number;          // 1 → 0 淡出
+  width: number;
+  /** 折线中间点（闪电用） */
+  jitter?: Pt[];
 }
 
 export interface WaveEntry {
@@ -108,4 +154,19 @@ export interface WaveDef {
   entries: WaveEntry[];
   elite?: boolean;
   boss?: boolean;
+}
+
+export interface LevelDef {
+  id: string;
+  name: string;
+  desc: string;
+  /** 起始金币 */
+  gold: number;
+  /** 生命 */
+  lives: number;
+  /** 总波数 */
+  waves: number;
+  /** 建地图的函数名（在 levels.ts 里） */
+  layout: 'classic' | 'corridor' | 'cross' | 'spiral';
+  difficulty: number;
 }
