@@ -6,4 +6,18 @@ export default defineConfig({
   base: '/class-sim/oj/',
   plugins: [react()],
   server: { port: 5260 },
+  build: {
+    // 拆包：CloudBase SDK 体积最大，单独成 chunk。
+    // 首屏可以先渲染 UI，SDK 在后台继续下载。
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('@cloudbase')) return 'cloudbase';
+          if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) return 'react';
+          return undefined;
+        },
+      },
+    },
+    chunkSizeWarningLimit: 1200,
+  },
 });
