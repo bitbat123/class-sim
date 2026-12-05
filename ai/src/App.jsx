@@ -13,6 +13,7 @@ import { renderMarkdown } from './markdown.js';
 
 const TIER_COLOR = {
   super: '#fbbf24',
+  advanced: '#f97316',
   admin: '#a855f7',
   gold: '#eab308',
   silver: '#cbd5e1',
