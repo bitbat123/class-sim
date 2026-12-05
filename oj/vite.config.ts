@@ -3,7 +3,8 @@ import react from '@vitejs/plugin-react';
 
 // 信息学 OJ：发布在 https://bitbat123.github.io/class-sim/oj/
 export default defineConfig({
-  base: '/class-sim/oj/',
+  // Two deploy targets: default /games/oj/, override with BASE_PATH (old path uses /class-sim/oj/)
+  base: process.env.BASE_PATH || '/games/oj/',
   plugins: [react()],
   server: { port: 5260 },
   build: {
@@ -21,3 +22,4 @@ export default defineConfig({
     chunkSizeWarningLimit: 1200,
   },
 });
+

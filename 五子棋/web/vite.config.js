@@ -4,7 +4,8 @@ import path from 'node:path';
 
 export default defineConfig({
   root: path.resolve('./web'),
-  base: '/class-sim/gomoku/',
+  // Two deploy targets: default /games/gomoku/, override with BASE_PATH (old path uses /class-sim/gomoku/)
+  base: process.env.BASE_PATH || '/games/gomoku/',
   plugins: [react()],
   resolve: {
     alias: {

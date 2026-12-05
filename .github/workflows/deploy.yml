@@ -54,6 +54,8 @@ jobs:
 
       - name: Build (bomb contest)
         working-directory: 炸弹人大赛
+        env:
+          BASE_PATH: /class-sim/bomb-contest/
         run: npm run web:build
 
       # ---- 五子棋 ----
@@ -63,6 +65,8 @@ jobs:
 
       - name: Build (gomoku)
         working-directory: 五子棋
+        env:
+          BASE_PATH: /class-sim/gomoku/
         run: npm run web:build
 
       # ---- 赛车 ----
@@ -72,6 +76,8 @@ jobs:
 
       - name: Build (racing)
         working-directory: 赛车
+        env:
+          BASE_PATH: /class-sim/racing/
         run: npm run web:build
 
       # ---- 聊天室（全屏页） ----
@@ -81,6 +87,8 @@ jobs:
 
       - name: Build (chat)
         working-directory: chat
+        env:
+          BASE_PATH: /class-sim/chat/
         run: npm run build
 
       # ---- 地铁设计器 ----
@@ -90,6 +98,8 @@ jobs:
 
       - name: Build (metro)
         working-directory: 地铁设计器
+        env:
+          BASE_PATH: /class-sim/metro/
         run: npm run build
       # ---- 自制游戏 ----
       - name: Install (custom games)
@@ -98,6 +108,8 @@ jobs:
 
       - name: Build (custom games)
         working-directory: 自制游戏
+        env:
+          BASE_PATH: /class-sim/custom-games/
         run: npm run build
 
       # ---- AI 对话 ----
@@ -107,6 +119,8 @@ jobs:
 
       - name: Build (ai)
         working-directory: ai
+        env:
+          BASE_PATH: /class-sim/ai/
         run: npm run build
 
 
@@ -117,6 +131,8 @@ jobs:
 
       - name: Build (pathforge)
         working-directory: pathforge
+        env:
+          BASE_PATH: /class-sim/pathforge/
         run: npm run build
       # ---- 信息学 OJ ----
       - name: Install (oj)
@@ -125,6 +141,8 @@ jobs:
 
       - name: Build (oj)
         working-directory: oj
+        env:
+          BASE_PATH: /class-sim/oj/
         run: npm run build
 
       # 这个仓库发布在 /class-sim/，所以产物根目录就是它本身

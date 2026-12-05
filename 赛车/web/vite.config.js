@@ -4,7 +4,8 @@ import path from 'node:path';
 
 export default defineConfig({
   root: path.resolve('./web'),
-  base: '/class-sim/racing/',
+  // Two deploy targets: default /games/racing/, override with BASE_PATH (old path uses /class-sim/racing/)
+  base: process.env.BASE_PATH || '/games/racing/',
   plugins: [react()],
   resolve: {
     alias: {

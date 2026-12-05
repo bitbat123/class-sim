@@ -5,7 +5,8 @@ import path from 'node:path';
 // 炸弹人大赛前端：base 设为 /bomb-contest/
 export default defineConfig({
   root: path.resolve('./web'),
-  base: '/class-sim/bomb-contest/',
+  // Two deploy targets: default /games/bomb-contest/, override with BASE_PATH (old path uses /class-sim/bomb-contest/)
+  base: process.env.BASE_PATH || '/games/bomb-contest/',
   plugins: [react()],
   resolve: {
     alias: { '@shared': path.resolve('./shared') },
@@ -17,6 +18,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 4096,
   },
 });
+
 
 
 
