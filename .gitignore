@@ -16,3 +16,7 @@ Thumbs.db
 _x
 _pv*
 _preview_site
+
+# 临时诊断目录
+_p2/
+_pdiag/
