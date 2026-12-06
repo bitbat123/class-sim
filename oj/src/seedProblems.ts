@@ -194,7 +194,7 @@ export const SEED_PROBLEMS: SeedProblem[] = [
     difficulty: 'intro',
     statement: `BMI 是常用的衡量人体胖瘦程度的指标，公式为：
 
-$$BMI = \frac{m}{h^2}$$
+$$BMI = \\frac{m}{h^2}$$
 
 其中 **m** 是体重（千克），**h** 是身高（米）。
 
