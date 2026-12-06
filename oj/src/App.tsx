@@ -227,14 +227,26 @@ function ProblemList() {
 
       {ping && (
         <div style={{
-          background: ping.reachable ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
-          border: `1px solid ${ping.reachable ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)'}`,
-          borderRadius: 10, padding: '9px 14px', fontSize: 12.5, marginBottom: 14,
+          display: 'flex', alignItems: 'center', gap: 8,
+          background: ping.reachable ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.1)',
+          border: `1px solid ${ping.reachable ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.35)'}`,
+          borderRadius: 9, padding: '8px 14px', fontSize: 12, marginBottom: 14,
           color: ping.reachable ? '#86efac' : '#fca5a5',
         }}>
-          判题服务 {ping.reachable ? '正常' : '不可用'} · {ping.judge0Url}
-          {ping.version && ` · v${ping.version}`}
-          {ping.hasToken && ' · 已配置密钥'}
+          <span style={{
+            width: 7, height: 7, borderRadius: '50%',
+            background: ping.reachable ? '#22c55e' : '#ef4444',
+            boxShadow: ping.reachable ? '0 0 8px #22c55e' : 'none',
+          }} />
+          <span>判题服务 {ping.reachable ? '正常' : '不可用'}</span>
+          <span style={{ color: theme.muted }}>·</span>
+          <span style={{ color: theme.muted }}>{ping.backend || 'paiza.io'}</span>
+          {ping.latencyMs != null && (
+            <span style={{ color: theme.muted, fontVariantNumeric: 'tabular-nums' }}>· {ping.latencyMs}ms</span>
+          )}
+          {!ping.reachable && ping.message && (
+            <span style={{ color: theme.muted }}>· {ping.message}</span>
+          )}
         </div>
       )}
 
