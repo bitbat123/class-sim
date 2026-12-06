@@ -161,7 +161,12 @@ export default function CodeEditor({ value, onChange, language, theme, fontSize,
           scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 },
         });
         editorRef.current = editor;
-        (window as any).__monacoEditor = editor;
+        // 供自动化测试用：直接设置编辑器内容
+        (window as any).__ojSetCode = (v: string) => {
+          editor.setValue(v);
+          onChange(v);
+        };
+        (window as any).__ojGetCode = () => editor.getValue();
 
         editor.onDidChangeModelContent(() => {
           if (suppressRef.current) return;
