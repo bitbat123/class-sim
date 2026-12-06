@@ -10,6 +10,8 @@
     },
     "dependencies": {
         "@cloudbase/js-sdk": "^3.11.2",
+        "marked": "^14.1.4",
+        "monaco-editor": "^0.52.2",
         "react": "^18.3.1",
         "react-dom": "^18.3.1",
         "zustand": "^4.5.5"
@@ -19,6 +21,7 @@
         "@types/react-dom": "^18.3.1",
         "@vitejs/plugin-react": "^4.3.4",
         "typescript": "^5.6.3",
-        "vite": "^5.4.11"
+        "vite": "^5.4.11",
+        "vite-plugin-monaco-editor": "^1.1.0"
     }
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import ParallaxBackground from './components/ParallaxBackground';
-import CodeEditor from './components/CodeEditor';
+import MonacoEditor from './components/MonacoEditor';
+import Markdown from './components/Markdown';
 import AuthBar from './components/AuthBar';
 import { useOj } from './store/ojStore';
 import { callOj, login, restoreSession, getToken, clearToken, getUser } from './cloud';
@@ -78,42 +79,67 @@ function TopBar() {
 
   return (
     <header style={{
-      display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap',
-      padding: '14px 18px',
-      background: 'rgba(0,0,0,0.28)',
-      backdropFilter: 'blur(12px)',
-      borderBottom: `1px solid ${theme.border}`,
+      display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap',
+      padding: '10px 20px',
+      background: 'rgba(4,10,18,0.62)',
+      backdropFilter: 'blur(18px) saturate(1.3)',
+      WebkitBackdropFilter: 'blur(18px) saturate(1.3)',
+      borderBottom: `1px solid ${theme.accent}26`,
+      boxShadow: `0 1px 0 ${theme.accent}14, 0 8px 32px rgba(0,0,0,0.4)`,
       marginBottom: 18,
+      position: 'sticky',
+      top: 0,
+      zIndex: 50,
     }}>
       <div onClick={() => go({ name: 'list' })} style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-        <span style={{ fontSize: 24 }}>⚖️</span>
+        <span style={{
+          fontSize: 20, width: 34, height: 34, borderRadius: 9,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: `linear-gradient(135deg, ${theme.accent}2e, ${theme.accent2}1a)`,
+          border: `1px solid ${theme.accent}44`,
+        }}>⚖️</span>
         <div>
-          <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: 0.4 }}>信息学 OJ</div>
-          <div style={{ fontSize: 11, color: theme.muted }}>中预三班 · 在线评测</div>
+          <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: 0.6, lineHeight: 1.2 }}>信息学 OJ</div>
+          <div style={{ fontSize: 10, color: theme.muted, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+            Core Online Judge
+          </div>
         </div>
       </div>
 
-      <nav style={{ display: 'flex', gap: 4, marginLeft: 12, flexWrap: 'wrap' }}>
+      <nav style={{ display: 'flex', gap: 2, marginLeft: 8, flexWrap: 'wrap' }}>
         {nav.map((n) => {
           const on = route.name === n.key
             || (n.key === 'list' && route.name === 'problem')
             || (n.key === 'contests' && route.name === 'contest');
           return (
             <button key={n.key} onClick={() => go({ name: n.key } as never)} style={{
-              background: on ? `${theme.accent}22` : 'transparent',
-              border: `1px solid ${on ? theme.accent : 'transparent'}`,
+              position: 'relative',
+              background: on ? `${theme.accent}1c` : 'transparent',
+              border: '1px solid transparent',
               color: on ? theme.accent : theme.muted,
-              padding: '6px 14px', borderRadius: 8, fontSize: 13, cursor: 'pointer',
-              font: 'inherit', transition: 'all .15s',
-            }}>{n.label}</button>
+              padding: '7px 15px', borderRadius: 7, fontSize: 13, cursor: 'pointer',
+              font: 'inherit', transition: 'all .15s', fontWeight: on ? 600 : 400,
+            }}
+              onMouseEnter={(e) => { if (!on) e.currentTarget.style.color = theme.text; }}
+              onMouseLeave={(e) => { if (!on) e.currentTarget.style.color = theme.muted; }}
+            >
+              {n.label}
+              {on && (
+                <span style={{
+                  position: 'absolute', left: 12, right: 12, bottom: -1, height: 2,
+                  background: `linear-gradient(90deg, ${theme.accent}, ${theme.accent2})`,
+                  borderRadius: 2,
+                }} />
+              )}
+            </button>
           );
         })}
         {isAdmin && (
           <button onClick={() => go({ name: 'admin' })} style={{
-            background: route.name === 'admin' ? `${theme.accent2}22` : 'transparent',
-            border: `1px solid ${route.name === 'admin' ? theme.accent2 : 'transparent'}`,
+            background: route.name === 'admin' ? `${theme.accent2}1c` : 'transparent',
+            border: '1px solid transparent',
             color: route.name === 'admin' ? theme.accent2 : theme.muted,
-            padding: '6px 14px', borderRadius: 8, fontSize: 13, cursor: 'pointer', font: 'inherit',
+            padding: '7px 15px', borderRadius: 7, fontSize: 13, cursor: 'pointer', font: 'inherit',
           }}>管理</button>
         )}
       </nav>
@@ -241,34 +267,68 @@ function ProblemList() {
         <Empty theme={theme} text={list.length === 0 ? '题库是空的。管理员可以点上面的按钮导入内置题目。' : '没有匹配的题目'} />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {filtered.map((p, i) => (
+          {filtered.map((p, i) => {
+            const ok = solved.has(p.slug);
+            return (
             <div
               key={p.slug}
               onClick={() => go({ name: 'problem', slug: p.slug })}
               style={{
                 display: 'flex', alignItems: 'center', gap: 14,
-                background: theme.panel, border: `1px solid ${theme.border}`,
-                borderRadius: 10, padding: '12px 18px', cursor: 'pointer',
-                transition: 'all .15s',
+                background: ok ? `${theme.accent}0a` : theme.panel,
+                border: `1px solid ${ok ? `${theme.accent}44` : theme.border}`,
+                borderRadius: 11, padding: '13px 18px', cursor: 'pointer',
+                transition: 'all .15s', position: 'relative', overflow: 'hidden',
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.borderColor = theme.accent; e.currentTarget.style.transform = 'translateX(3px)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.borderColor = theme.border; e.currentTarget.style.transform = 'none'; }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = theme.accent;
+                e.currentTarget.style.transform = 'translateX(3px)';
+                e.currentTarget.style.boxShadow = `0 4px 20px ${theme.accent}1a`;
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = ok ? `${theme.accent}44` : theme.border;
+                e.currentTarget.style.transform = 'none';
+                e.currentTarget.style.boxShadow = 'none';
+              }}
             >
-              <span style={{ width: 34, color: theme.muted, fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>
-                {String(i + 1).padStart(2, '0')}
-              </span>
-              <span style={{ fontSize: 15, fontWeight: 600, flex: 1 }}>{p.title}</span>
-              {solved.has(p.slug) && <span style={{ color: '#22c55e', fontSize: 13 }}>✓ 已通过</span>}
+              {/* 左侧通过状态条 */}
               <span style={{
-                fontSize: 11.5, padding: '2px 10px', borderRadius: 999,
+                position: 'absolute', left: 0, top: 0, bottom: 0, width: 3,
+                background: ok ? '#22c55e' : 'transparent',
+              }} />
+              <span style={{
+                width: 30, color: ok ? '#22c55e' : theme.muted,
+                fontSize: 13, fontVariantNumeric: 'tabular-nums', fontWeight: ok ? 700 : 400,
+              }}>
+                {ok ? '✓' : String(i + 1).padStart(2, '0')}
+              </span>
+              <span style={{ fontSize: 14.5, fontWeight: 600, flex: 1 }}>{p.title}</span>
+              {p.tags.length > 0 && (
+                <span style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                  {p.tags.slice(0, 2).map((t) => (
+                    <span key={t} style={{
+                      fontSize: 10.5, color: theme.muted,
+                      border: `1px solid ${theme.border}`,
+                      borderRadius: 4, padding: '0 6px',
+                    }}>{t}</span>
+                  ))}
+                </span>
+              )}
+              <span style={{
+                fontSize: 11, padding: '2px 10px', borderRadius: 999,
                 color: DIFF_COLOR[p.difficulty], background: `${DIFF_COLOR[p.difficulty]}1e`,
                 border: `1px solid ${DIFF_COLOR[p.difficulty]}55`,
+                minWidth: 40, textAlign: 'center',
               }}>{DIFF_LABEL[p.difficulty]}</span>
-              <span style={{ fontSize: 11.5, color: theme.muted, minWidth: 60, textAlign: 'right' }}>
-                {p.testCount} 个测试点
+              <span style={{
+                fontSize: 11, color: theme.muted, minWidth: 66,
+                textAlign: 'right', fontVariantNumeric: 'tabular-nums',
+              }}>
+                {p.testCount} 点
               </span>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -381,26 +441,40 @@ function ProblemView({ slug }: { slug: string }) {
           </div>
 
           {tab === 'desc' && (
-            <div style={{ fontSize: 13.5, lineHeight: 1.85 }}>
-              <Prose text={problem.statement} theme={theme} />
-              <Block title="输入格式" theme={theme}><Prose text={problem.inputFormat} theme={theme} /></Block>
-              <Block title="输出格式" theme={theme}><Prose text={problem.outputFormat} theme={theme} /></Block>
+            <div>
+              <Markdown text={problem.statement} theme={theme} />
+              <Block title="输入格式" theme={theme}>
+                <Markdown text={problem.inputFormat} theme={theme} />
+              </Block>
+              <Block title="输出格式" theme={theme}>
+                <Markdown text={problem.outputFormat} theme={theme} />
+              </Block>
               {problem.samples.length > 0 && (
                 <Block title="样例" theme={theme}>
                   {problem.samples.map((s, i) => (
-                    <div key={i} style={{ marginBottom: 12 }}>
-                      <div style={{ fontSize: 12, color: theme.muted, marginBottom: 5 }}>输入 {i + 1}</div>
+                    <div key={i} style={{ marginBottom: 14 }}>
+                      <div style={{ display: 'flex', gap: 10, marginBottom: 6 }}>
+                        <span style={{ fontSize: 11.5, color: theme.muted }}>输入 {i + 1}</span>
+                        <CopyBtn text={s.input} theme={theme} />
+                      </div>
                       <pre style={preStyle(theme)}>{s.input}</pre>
-                      <div style={{ fontSize: 12, color: theme.muted, margin: '8px 0 5px' }}>输出 {i + 1}</div>
+                      <div style={{ display: 'flex', gap: 10, margin: '9px 0 6px' }}>
+                        <span style={{ fontSize: 11.5, color: theme.muted }}>输出 {i + 1}</span>
+                        <CopyBtn text={s.output} theme={theme} />
+                      </div>
                       <pre style={preStyle(theme)}>{s.output}</pre>
-                      {s.note && <div style={{ fontSize: 11.5, color: theme.muted, marginTop: 5 }}>说明：{s.note}</div>}
+                      {s.note && (
+                        <div style={{ fontSize: 11.5, color: theme.muted, marginTop: 6 }}>
+                          <Markdown text={s.note} theme={theme} compact />
+                        </div>
+                      )}
                     </div>
                   ))}
                 </Block>
               )}
               {problem.hint && (
                 <Block title="提示" theme={theme}>
-                  <div style={{ fontSize: 13, color: theme.accent2, lineHeight: 1.8 }}>{problem.hint}</div>
+                  <Markdown text={problem.hint} theme={theme} />
                 </Block>
               )}
             </div>
@@ -446,7 +520,7 @@ function ProblemView({ slug }: { slug: string }) {
                         }}
                       >👍 {s.likes.length}</button>
                     </div>
-                    <div style={{ fontSize: 13, lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{s.content}</div>
+                    <Markdown text={s.content} theme={theme} compact />
                   </div>
                 ))
               )}
@@ -480,7 +554,7 @@ function ProblemView({ slug }: { slug: string }) {
                       <b style={{ color: theme.accent }}>{c.username}</b>
                       <span style={{ color: theme.muted, marginLeft: 8 }}>{fmtTime(c.createdAt)}</span>
                     </div>
-                    <div style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{c.content}</div>
+                    <Markdown text={c.content} theme={theme} compact />
                   </div>
                 ))
               )}
@@ -508,7 +582,7 @@ function ProblemView({ slug }: { slug: string }) {
               </button>
             </div>
             <div style={{ flex: 1, minHeight: 320 }}>
-              <CodeEditor value={code} onChange={onCode} language={lang} theme={theme} fontSize={fontSize} />
+              <MonacoEditor value={code} onChange={onCode} language={lang} theme={theme} fontSize={fontSize} />
             </div>
           </div>
 
@@ -523,23 +597,77 @@ function ResultPanel({ sub, theme }: { sub: Submission; theme: any }) {
   const [open, setOpen] = useState(false);
   const color = VERDICT_COLOR[sub.verdict] || '#94a3b8';
   const f = sub.detail.fail;
+  const cases = (sub.detail as any).cases as
+    | { index: number; verdict: string; timeMs: number; memoryKb: number }[]
+    | undefined;
   return (
     <div style={{ ...panelStyle(theme), borderColor: `${color}66` }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
         <span style={{ fontSize: 17, fontWeight: 700, color }}>{VERDICT_LABEL[sub.verdict] || sub.verdict}</span>
         <span style={{ fontSize: 12, color: theme.muted }}>
           {sub.timeMs} ms · {(sub.memoryKb / 1024).toFixed(1)} MB
         </span>
+        <div style={{ flex: 1 }} />
+        {sub.detail.passed != null && sub.detail.total != null && (
+          <span style={{ fontSize: 13, color: theme.muted, fontVariantNumeric: 'tabular-nums' }}>
+            <b style={{ color, fontSize: 16 }}>{sub.detail.passed}</b>
+            <span style={{ opacity: 0.6 }}> / {sub.detail.total}</span>
+          </span>
+        )}
       </div>
-      {sub.detail.message && <div style={{ fontSize: 12.5, color: theme.muted }}>{sub.detail.message}</div>}
+
+      {/* 测试点格子 */}
+      {cases && cases.length > 0 && (
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(78px, 1fr))',
+          gap: 6, marginBottom: 12,
+        }}>
+          {cases.map((c) => {
+            const cc = VERDICT_COLOR[c.verdict] || '#64748b';
+            return (
+              <div
+                key={c.index}
+                title={`${VERDICT_LABEL[c.verdict] || c.verdict} · ${c.timeMs}ms · ${(c.memoryKb / 1024).toFixed(1)}MB`}
+                style={{
+                  background: `${cc}1a`,
+                  border: `1px solid ${cc}55`,
+                  borderRadius: 6,
+                  padding: '6px 8px',
+                  fontSize: 10.5,
+                }}
+              >
+                <div style={{ color: theme.muted, marginBottom: 2 }}>
+                  #{String(c.index).padStart(2, '0')}
+                </div>
+                <div style={{ color: cc, fontWeight: 700, marginBottom: 2 }}>
+                  {VERDICT_LABEL[c.verdict] || c.verdict}
+                </div>
+                <div style={{ color: theme.muted, fontSize: 9.5, fontVariantNumeric: 'tabular-nums' }}>
+                  {c.timeMs}ms · {(c.memoryKb / 1024).toFixed(1)}MB
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {sub.detail.message && (
+        <div style={{ fontSize: 12.5, color: theme.muted, marginBottom: f ? 10 : 0 }}>
+          {sub.detail.message}
+        </div>
+      )}
+
       {f && (
-        <div style={{ marginTop: 10 }}>
-          <div style={{ fontSize: 12.5, color: theme.muted, marginBottom: 6 }}>
-            在第 {f.index} / {f.total} 个测试点出错
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+            <span style={{ fontSize: 12.5, color: theme.muted }}>
+              第 {f.index} / {f.total} 个测试点出错
+            </span>
+            <button onClick={() => setOpen((o) => !o)} style={miniBtn(theme)}>
+              {open ? '收起详情' : '展开详情'}
+            </button>
           </div>
-          <button onClick={() => setOpen((o) => !o)} style={miniBtn(theme)}>
-            {open ? '收起详情' : '展开详情'}
-          </button>
           {open && (
             <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {f.input && <KV k="输入" v={f.input} theme={theme} />}
@@ -936,6 +1064,31 @@ function SectionTitle({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
+/** 复制按钮 */
+function CopyBtn({ text, theme }: { text: string; theme: any }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      onClick={(e) => {
+        e.stopPropagation();
+        try {
+          navigator.clipboard.writeText(text).then(() => {
+            setDone(true);
+            setTimeout(() => setDone(false), 1400);
+          }).catch(() => {});
+        } catch { /* ignore */ }
+      }}
+      style={{
+        background: done ? `${theme.accent}22` : 'transparent',
+        border: `1px solid ${done ? theme.accent : theme.border}`,
+        color: done ? theme.accent : theme.muted,
+        borderRadius: 5, padding: '1px 8px', fontSize: 10.5,
+        cursor: 'pointer', font: 'inherit',
+      }}
+    >{done ? '已复制' : '复制'}</button>
+  );
+}
+
 function Block({ title, children, theme }: { title: string; children: React.ReactNode; theme: any }) {
   return (
     <div style={{ marginTop: 18 }}>
@@ -970,9 +1123,11 @@ function panelStyle(theme: any): React.CSSProperties {
   return {
     background: theme.panel,
     border: `1px solid ${theme.border}`,
-    borderRadius: 12,
-    padding: 16,
-    backdropFilter: 'blur(14px)',
+    borderRadius: 14,
+    padding: 18,
+    backdropFilter: 'blur(18px) saturate(1.15)',
+    WebkitBackdropFilter: 'blur(18px) saturate(1.15)',
+    boxShadow: '0 4px 24px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.04)',
   };
 }
 function inputStyle(theme: any, width: number | string): React.CSSProperties {

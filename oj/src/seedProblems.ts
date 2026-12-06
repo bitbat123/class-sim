@@ -147,7 +147,21 @@ export const SEED_PROBLEMS: SeedProblem[] = [
     slug: 'bmi-judge',
     title: 'BMI 判断',
     difficulty: 'easy',
-    statement: 'BMI 是常用的衡量人体胖瘦程度的指标，公式为：\n\nBMI = m / h²\n\n其中 m 是体重（千克），h 是身高（米）。判定标准：\n- 小于 18.5：体重过轻，输出 `Underweight`\n- 大于等于 18.5 且小于 24：正常体重，输出 `Normal`\n- 大于等于 24：肥胖，要先输出 BMI 值（保留 cout 默认精度），换行，再输出 `Overweight`\n\n给定体重和身高，请判断并输出。',
+    statement: `BMI 是常用的衡量人体胖瘦程度的指标，公式为：
+
+$$BMI = \frac{m}{h^2}$$
+
+其中 **m** 是体重（千克），**h** 是身高（米）。
+
+| 范围 | 判定 | 输出 |
+|---|---|---|
+| < 18.5 | 体重过轻 | \`Underweight\` |
+| 18.5 ≤ BMI < 24 | 正常体重 | \`Normal\` |
+| ≥ 24 | 肥胖 | 先输出 BMI 值，换行，再输出 \`Overweight\` |
+
+> 注意：肥胖时要**先输出数值**再输出单词。
+
+给定体重和身高，请判断并输出。`,
     inputFormat: '一行，两个浮点数 m 和 h，分别表示体重（kg）与身高（m）。0 < m ≤ 300，0.5 ≤ h ≤ 2.5。',
     outputFormat: '按题目要求输出判定结果。肥胖时要先说 BMI 值再输出 Overweight。',
     samples: [
