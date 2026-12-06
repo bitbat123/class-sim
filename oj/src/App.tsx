@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ParallaxBackground from './components/ParallaxBackground';
 import MonacoEditor from './components/MonacoEditor';
 import Markdown from './components/Markdown';
@@ -29,14 +29,21 @@ export default function App() {
   const [booting, setBooting] = useState(true);
 
   // 恢复会话
-
   useEffect(() => {
     (async () => {
       const cached = getUser();
       if (cached) setMe(cached, '', '', false);
       const r = await restoreSession();
       if (r.ok) {
-        setMe(r.username || cached, r.role || '', r.tier || 'bronze', !!r.isAdmin);
+        const name = r.username || cached || '';
+        // session 只返回用户名/等级，不返回管理员标记 → 再查一次身份
+        setMe(name, r.role || '', r.tier || 'bronze', false);
+        try {
+          const who = await callOj('adminWhoAmI', {});
+          if (who.ok) {
+            setMe(who.username || name, who.role || '', who.tier || 'bronze', !!who.isAdmin);
+          }
+        } catch { /* 忽略 */ }
       } else if (!getToken()) {
         // 未登录：只读浏览
       }
@@ -180,6 +187,10 @@ function ProblemList() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [diff, setDiff] = useState<'all' | Difficulty>('all');
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'solved' | 'unsolved'>('all');
+  const [diffOpen, setDiffOpen] = useState(false);
+  const [tagOpen, setTagOpen] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [solved, setSolved] = useState<Set<string>>(new Set());
 
@@ -204,13 +215,31 @@ function ProblemList() {
     });
   }, [load]);
 
+  // 所有出现过的标签（用于筛选）
+  const allTags = useMemo(() => {
+    const s = new Set<string>();
+    for (const p of list) for (const t of p.tags || []) s.add(t);
+    return [...s].sort((a, b) => a.localeCompare(b, 'zh'));
+  }, [list]);
+
   const filtered = useMemo(() => {
+    const kw = q.trim().toLowerCase();
     return list.filter((p) => {
       if (diff !== 'all' && p.difficulty !== diff) return false;
-      if (q && !p.title.toLowerCase().includes(q.toLowerCase()) && !p.slug.includes(q.toLowerCase())) return false;
+      if (statusFilter === 'solved' && !solved.has(p.slug)) return false;
+      if (statusFilter === 'unsolved' && solved.has(p.slug)) return false;
+      // 标签：必须包含所有选中的标签
+      if (tagFilter.length > 0) {
+        const pt = p.tags || [];
+        for (const t of tagFilter) if (!pt.includes(t)) return false;
+      }
+      if (kw) {
+        const hay = `${p.title} ${p.slug} ${p.code || ''} ${(p.tags || []).join(' ')}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
       return true;
     });
-  }, [list, q, diff]);
+  }, [list, q, diff, tagFilter, statusFilter, solved]);
 
   const seed = async () => {
     setSeeding(true);
@@ -253,34 +282,138 @@ function ProblemList() {
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="搜索题目…"
-          style={inputStyle(theme, 260)}
+          placeholder="搜索题号、标题、标签…"
+          style={{ ...inputStyle(theme, 280), paddingLeft: 12 }}
         />
-        {([{ key: 'all' as const, label: '全部' }, ...DIFFICULTIES] as { key: 'all' | Difficulty; label: string }[]).map((d) => {
-          const on = diff === d.key;
-          const c = d.key === 'all' ? theme.accent : DIFF_COLOR[d.key as Difficulty];
+
+        {/* 难度下拉（可搜索） */}
+        <Dropdown
+          theme={theme}
+          open={diffOpen}
+          onToggle={() => { setDiffOpen((v) => !v); setTagOpen(false); }}
+          onClose={() => setDiffOpen(false)}
+          label={diff === 'all' ? '全部难度' : DIFF_LABEL[diff as Difficulty]}
+          labelColor={diff === 'all' ? theme.text : DIFF_COLOR[diff as Difficulty]}
+          width={210}
+        >
+          {({ close }) => (
+            <div>
+              <button
+                onClick={() => { setDiff('all'); close(); }}
+                style={dropItem(theme, diff === 'all')}
+              >全部难度</button>
+              {DIFFICULTIES.map((d) => (
+                <button
+                  key={d.key}
+                  onClick={() => { setDiff(d.key); close(); }}
+                  style={dropItem(theme, diff === d.key)}
+                >
+                  <span style={{
+                    display: 'inline-block', width: 7, height: 7, borderRadius: '50%',
+                    background: DIFF_COLOR[d.key], marginRight: 8,
+                  }} />
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </Dropdown>
+
+        {/* 标签多选 */}
+        <Dropdown
+          theme={theme}
+          open={tagOpen}
+          onToggle={() => { setTagOpen((v) => !v); setDiffOpen(false); }}
+          onClose={() => setTagOpen(false)}
+          label={tagFilter.length ? `标签 · ${tagFilter.length}` : '全部标签'}
+          labelColor={tagFilter.length ? theme.accent : theme.text}
+          width={240}
+        >
+          {({ close }) => (
+            <div>
+              <div style={{ display: 'flex', gap: 6, padding: '6px 8px 8px', borderBottom: `1px solid ${theme.border}`, marginBottom: 6 }}>
+                <button
+                  onClick={() => setTagFilter([])}
+                  style={{ ...miniBtn(theme), flex: 1 }}
+                >清空</button>
+                <button onClick={close} style={{ ...miniBtn(theme), flex: 1 }}>完成</button>
+              </div>
+              <div style={{ maxHeight: 260, overflowY: 'auto' }}>
+                {allTags.length === 0 && (
+                  <div style={{ padding: 10, fontSize: 12, color: theme.muted }}>还没有标签</div>
+                )}
+                {allTags.map((t) => {
+                  const on = tagFilter.includes(t);
+                  return (
+                    <button
+                      key={t}
+                      onClick={() => setTagFilter((cur) => on ? cur.filter((x) => x !== t) : [...cur, t])}
+                      style={dropItem(theme, on)}
+                    >
+                      <span style={{
+                        display: 'inline-block', width: 13, height: 13, borderRadius: 3,
+                        border: `1px solid ${on ? theme.accent : theme.border}`,
+                        background: on ? theme.accent : 'transparent',
+                        marginRight: 8, verticalAlign: 'middle',
+                      }} />
+                      {t}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </Dropdown>
+
+        {/* 通过状态 */}
+        {(['all', 'solved', 'unsolved'] as const).map((s) => {
+          const on = statusFilter === s;
+          const label = s === 'all' ? '全部状态' : s === 'solved' ? '已通过' : '未通过';
           return (
-            <button key={d.key} onClick={() => setDiff(d.key)} style={{
-              background: on ? `${c}22` : 'transparent',
-              border: `1px solid ${on ? c : theme.border}`,
-              color: on ? c : theme.muted,
-              padding: '6px 13px', borderRadius: 8, fontSize: 12.5,
+            <button key={s} onClick={() => setStatusFilter(s)} style={{
+              background: on ? `${theme.accent}1e` : 'transparent',
+              border: `1px solid ${on ? theme.accent : theme.border}`,
+              color: on ? theme.accent : theme.muted,
+              padding: '7px 13px', borderRadius: 8, fontSize: 12.5,
               cursor: 'pointer', font: 'inherit', whiteSpace: 'nowrap',
-              fontWeight: on ? 600 : 400,
-            }}>{d.label}</button>
+            }}>{label}</button>
           );
         })}
+
         <div style={{ flex: 1 }} />
+
+        {(diff !== 'all' || tagFilter.length || statusFilter !== 'all' || q) && (
+          <button
+            onClick={() => { setDiff('all'); setTagFilter([]); setStatusFilter('all'); setQ(''); }}
+            style={miniBtn(theme)}
+          >清除筛选</button>
+        )}
         {isAdmin && (
           <button onClick={seed} disabled={seeding} style={btnPrimary(theme)}>
             {seeding ? '导入中…' : `导入内置 ${SEED_PROBLEMS.length} 道题`}
           </button>
         )}
       </div>
+
+      {/* 已选标签 */}
+      {tagFilter.length > 0 && (
+        <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: 11.5, color: theme.muted }}>已选标签：</span>
+          {tagFilter.map((t) => (
+            <span key={t} style={{
+              fontSize: 11.5, color: theme.accent, background: `${theme.accent}1a`,
+              border: `1px solid ${theme.accent}55`, borderRadius: 999,
+              padding: '2px 10px', cursor: 'pointer',
+            }} onClick={() => setTagFilter((cur) => cur.filter((x) => x !== t))}>
+              {t} ×
+            </span>
+          ))}
+        </div>
+      )}
 
       {loading ? (
         <Empty theme={theme} text="加载中…" />
@@ -1002,15 +1135,20 @@ function AdminPanel() {
 
   const say2 = (type: 'ok' | 'err', text: string) => {
     setMsg({ type, text });
-    setTimeout(() => setMsg(null), 4000);
+    setTimeout(() => setMsg(null), 5000);
   };
 
   const openEdit = async (slug: string) => {
-    const r = await callOj('ojProblem', { slug });
-    if (!r.ok) { say2('err', r.message || '加载失败'); return; }
-    setForm({ ...r.problem, testsText: JSON.stringify(r.problem.tests || [], null, 1) });
-    setGenRef('');
-    setGenResult(null);
+    try {
+      const r = await callOj('ojProblem', { slug });
+      if (!r.ok) { say2('err', r.message || '加载失败'); return; }
+      if (!r.problem) { say2('err', '返回数据为空'); return; }
+      setForm({ ...r.problem, testsText: JSON.stringify(r.problem.tests || [], null, 1) });
+      setGenRef('');
+      setGenResult(null);
+    } catch (e: any) {
+      say2('err', '加载题目失败：' + (e && e.message ? e.message : String(e)));
+    }
   };
 
   const openNew = () => {
@@ -1118,22 +1256,48 @@ function AdminPanel() {
             </button>
           )}
           <div style={{ maxHeight: 560, overflowY: 'auto' }}>
-            {list.map((p) => (
-              <div key={p.slug} style={{
-                display: 'flex', alignItems: 'center', gap: 8,
-                padding: '7px 0', borderBottom: `1px solid ${theme.border}`, fontSize: 12.5,
-              }}>
-                <span style={{
-                  color: p.series === 'c' ? theme.accent2 : theme.accent,
-                  fontWeight: 700, fontVariantNumeric: 'tabular-nums', minWidth: 52,
-                }}>{p.code || '—'}</span>
-                <span style={{ flex: 1, cursor: 'pointer' }} onClick={() => openEdit(p.slug)}>{p.title}</span>
-                <span style={{ fontSize: 10, color: theme.muted }}>{p.testCount}点</span>
+            {list.map((p) => {
+              const editing = form && form.slug === p.slug;
+              return (
+              <div
+                key={p.slug}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 6,
+                  borderBottom: `1px solid ${theme.border}`,
+                  background: editing ? `${theme.accent}1e` : 'transparent',
+                  borderRadius: 6,
+                }}
+              >
+                {/* 主体：点击编辑 */}
+                <button
+                  onClick={() => openEdit(p.slug)}
+                  title="点击编辑"
+                  style={{
+                    flex: 1, display: 'flex', alignItems: 'center', gap: 8,
+                    padding: '7px 8px', fontSize: 12.5,
+                    background: 'transparent', border: 0,
+                    cursor: 'pointer', font: 'inherit', textAlign: 'left',
+                    color: theme.text, minWidth: 0,
+                  }}
+                >
+                  <span style={{
+                    color: p.series === 'c' ? theme.accent2 : theme.accent,
+                    fontWeight: 700, fontVariantNumeric: 'tabular-nums', minWidth: 50,
+                  }}>{p.code || '—'}</span>
+                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {p.title}
+                  </span>
+                  <span style={{ fontSize: 10, color: theme.muted }}>{p.testCount}点</span>
+                </button>
                 {perm?.canDelete && (
-                  <button onClick={() => del(p.slug, p.code)} style={miniBtn(theme)}>删</button>
+                  <button
+                    onClick={() => del(p.slug, p.code)}
+                    style={{ ...miniBtn(theme), marginRight: 6 }}
+                  >删</button>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -1449,6 +1613,81 @@ function Empty({ theme, text }: { theme: any; text: string }) {
       color: theme.muted, fontSize: 13.5,
     }}>{text}</div>
   );
+}
+
+// ---------------- 下拉组件 ----------------
+function Dropdown({
+  theme, open, onToggle, onClose, label, labelColor, width, children,
+}: {
+  theme: any;
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  label: string;
+  labelColor?: string;
+  width?: number;
+  children: (args: { close: () => void }) => React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose]);
+
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button onClick={onToggle} style={{
+        display: 'flex', alignItems: 'center', gap: 7,
+        background: open ? `${theme.accent}1a` : 'transparent',
+        border: `1px solid ${open ? theme.accent : theme.border}`,
+        color: labelColor || theme.text,
+        padding: '7px 12px', borderRadius: 8, fontSize: 12.5,
+        cursor: 'pointer', font: 'inherit', whiteSpace: 'nowrap',
+      }}>
+        <span>{label}</span>
+        <span style={{
+          fontSize: 9, color: theme.muted,
+          transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s',
+        }}>▼</span>
+      </button>
+      {open && (
+        <div style={{
+          position: 'absolute', top: 'calc(100% + 5px)', left: 0, zIndex: 80,
+          width: width || 200,
+          background: theme.panel2 || theme.panel,
+          border: `1px solid ${theme.border}`,
+          borderRadius: 10,
+          padding: 6,
+          boxShadow: '0 12px 40px rgba(0,0,0,0.55)',
+          backdropFilter: 'blur(16px)',
+        }}>
+          {children({ close: onClose })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 下拉项样式 */
+function dropItem(theme: any, active: boolean): React.CSSProperties {
+  return {
+    display: 'block', width: '100%', textAlign: 'left',
+    background: active ? `${theme.accent}1e` : 'transparent',
+    border: 0,
+    color: active ? theme.accent : theme.text,
+    padding: '7px 10px', borderRadius: 6, fontSize: 12.5,
+    cursor: 'pointer', font: 'inherit', whiteSpace: 'nowrap',
+  };
 }
 
 // ---------------- 样式工具 ----------------
