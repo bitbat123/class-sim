@@ -1,133 +1,34 @@
-// 主题系统：配色方案 + 背景图
-// 主题只换 CSS 变量，不改组件结构。
+// 主题系统：10 套预设 + 完全自定义
+// 与 shared-ui/ui-studio.js 共享同一份配置（localStorage: hub_ui_studio_v1）
+
+export interface CodeColors {
+  bg: string;
+  keyword: string;
+  string: string;
+  comment: string;
+  number: string;
+  func: string;
+  plain: string;
+}
 
 export interface Theme {
   id: string;
   name: string;
-  /** 主色调 */
+  dark: boolean;
   accent: string;
   accent2: string;
-  /** 面板底色 */
   panel: string;
   panel2: string;
-  /** 背景渐变（三色） */
   bg: [string, string, string];
-  /** 文字 */
   text: string;
   muted: string;
   border: string;
-  /** 代码编辑器主题（配合 Monaco 风格的简易高亮） */
-  code: {
-    bg: string;
-    keyword: string;
-    string: string;
-    comment: string;
-    number: string;
-    func: string;
-    plain: string;
-  };
+  code: CodeColors;
 }
 
-export const THEMES: Theme[] = [
-  {
-    id: 'eva', name: 'EVA',
-    accent: '#a3e635', accent2: '#22d3ee',
-    panel: 'rgba(10,18,26,0.92)', panel2: 'rgba(16,28,40,0.88)',
-    bg: ['#0a1620', '#132030', '#1b2d3d'],
-    text: '#e2e8f0', muted: '#94a3b8', border: 'rgba(163,230,53,0.18)',
-    code: {
-      bg: 'rgba(6,12,18,0.85)', keyword: '#c084fc', string: '#a3e635',
-      comment: '#64748b', number: '#fbbf24', func: '#22d3ee', plain: '#e2e8f0',
-    },
-  },
-  {
-    id: 'midnight', name: '暗夜',
-    accent: '#818cf8', accent2: '#c084fc',
-    panel: 'rgba(15,18,32,0.92)', panel2: 'rgba(24,28,48,0.88)',
-    bg: ['#0b0d18', '#141827', '#1e2235'],
-    text: '#e2e8f0', muted: '#94a3b8', border: 'rgba(129,140,248,0.2)',
-    code: {
-      bg: 'rgba(8,10,18,0.85)', keyword: '#c084fc', string: '#86efac',
-      comment: '#64748b', number: '#fbbf24', func: '#60a5fa', plain: '#e2e8f0',
-    },
-  },
-  {
-    id: 'abyss', name: '深海',
-    accent: '#22d3ee', accent2: '#38bdf8',
-    panel: 'rgba(8,22,34,0.92)', panel2: 'rgba(12,32,48,0.88)',
-    bg: ['#041824', '#0a2233', '#0e3044'],
-    text: '#dbeafe', muted: '#7dd3fc', border: 'rgba(34,211,238,0.2)',
-    code: {
-      bg: 'rgba(4,14,22,0.85)', keyword: '#67e8f9', string: '#86efac',
-      comment: '#475569', number: '#fbbf24', func: '#38bdf8', plain: '#dbeafe',
-    },
-  },
-  {
-    id: 'sakura', name: '樱花',
-    accent: '#f472b6', accent2: '#fb923c',
-    panel: 'rgba(30,16,26,0.92)', panel2: 'rgba(44,24,38,0.88)',
-    bg: ['#1a0e16', '#2a1622', '#3a1e2e'],
-    text: '#fce7f3', muted: '#f9a8d4', border: 'rgba(244,114,182,0.22)',
-    code: {
-      bg: 'rgba(20,8,16,0.85)', keyword: '#f9a8d4', string: '#fcd34d',
-      comment: '#78716c', number: '#fdba74', func: '#f472b6', plain: '#fce7f3',
-    },
-  },
-  {
-    id: 'forest', name: '幽林',
-    accent: '#4ade80', accent2: '#a3e635',
-    panel: 'rgba(10,22,16,0.92)', panel2: 'rgba(16,34,24,0.88)',
-    bg: ['#06140e', '#0c2418', '#133422'],
-    text: '#dcfce7', muted: '#86efac', border: 'rgba(74,222,128,0.2)',
-    code: {
-      bg: 'rgba(4,12,8,0.85)', keyword: '#a3e635', string: '#86efac',
-      comment: '#4b5563', number: '#fbbf24', func: '#4ade80', plain: '#dcfce7',
-    },
-  },
-  {
-    id: 'ember', name: '熔岩',
-    accent: '#fb923c', accent2: '#f87171',
-    panel: 'rgba(28,14,10,0.92)', panel2: 'rgba(42,20,14,0.88)',
-    bg: ['#170a06', '#26120c', '#351a12'],
-    text: '#ffedd5', muted: '#fdba74', border: 'rgba(251,146,60,0.22)',
-    code: {
-      bg: 'rgba(18,8,4,0.85)', keyword: '#fb923c', string: '#fcd34d',
-      comment: '#78716c', number: '#f87171', func: '#fbbf24', plain: '#ffedd5',
-    },
-  },
-  {
-    id: 'mono', name: '石墨',
-    accent: '#cbd5e1', accent2: '#94a3b8',
-    panel: 'rgba(18,18,20,0.94)', panel2: 'rgba(28,28,32,0.9)',
-    bg: ['#0a0a0c', '#141416', '#1e1e22'],
-    text: '#e2e8f0', muted: '#94a3b8', border: 'rgba(203,213,225,0.16)',
-    code: {
-      bg: 'rgba(10,10,12,0.9)', keyword: '#a1a1aa', string: '#d4d4d8',
-      comment: '#52525b', number: '#a1a1aa', func: '#e4e4e7', plain: '#e2e8f0',
-    },
-  },
-  {
-    id: 'light', name: '白隼',
-    accent: '#2563eb', accent2: '#0891b2',
-    panel: 'rgba(255,255,255,0.94)', panel2: 'rgba(248,250,252,0.92)',
-    bg: ['#f1f5f9', '#e2e8f0', '#cbd5e1'],
-    text: '#0f172a', muted: '#64748b', border: 'rgba(37,99,235,0.18)',
-    code: {
-      bg: 'rgba(248,250,252,0.95)', keyword: '#7c3aed', string: '#059669',
-      comment: '#94a3b8', number: '#d97706', func: '#2563eb', plain: '#0f172a',
-    },
-  },
-];
-
-export const THEME_BY_ID = new Map(THEMES.map((t) => [t.id, t]));
-export const DEFAULT_THEME = THEMES[0];
-
-/** 背景图层：多层视差 */
 export interface BgLayer {
-  /** 视差系数：0 = 不动，1 = 跟满 */
-  depth: number;
-  /** 画什么 */
   kind: 'grid' | 'glow' | 'streak' | 'dots' | 'beam';
+  depth: number;
   color: string;
   opacity: number;
 }
@@ -135,59 +36,156 @@ export interface BgLayer {
 export interface Background {
   id: string;
   name: string;
-  /** 预览用的代表色 */
   preview: [string, string];
   layers: BgLayer[];
 }
 
+export const FONTS: Record<string, string> = {
+  sans: "'Segoe UI','PingFang SC','Microsoft YaHei',system-ui,sans-serif",
+  serif: "Georgia,'Times New Roman','Songti SC',SimSun,serif",
+  mono: "'JetBrains Mono','Cascadia Code',Consolas,monospace",
+  system: "system-ui,-apple-system,'Segoe UI',sans-serif",
+};
+
+/** 10 套预设 */
+export interface Preset {
+  id: string;
+  name: string;
+  dark: boolean;
+  accent: string;
+  accent2: string;
+  bg1: string;
+  bg2: string;
+  panel: string;
+  text: string;
+  muted: string;
+}
+
+export const PRESETS: Preset[] = [
+  { id: 'eva', name: '赛博 EVA', dark: true, accent: '#a3e635', accent2: '#22d3ee', bg1: '#080f16', bg2: '#132030', panel: '#101c28', text: '#e6f4ea', muted: '#8fa8b8' },
+  { id: 'nebula', name: '星云紫', dark: true, accent: '#8b5cf6', accent2: '#06b6d4', bg1: '#0b1020', bg2: '#1b2444', panel: '#151d36', text: '#e2e8f0', muted: '#94a3b8' },
+  { id: 'midnight', name: '暗夜', dark: true, accent: '#818cf8', accent2: '#c084fc', bg1: '#0b0d18', bg2: '#1e2235', panel: '#141827', text: '#e2e8f0', muted: '#94a3b8' },
+  { id: 'abyss', name: '深海', dark: true, accent: '#22d3ee', accent2: '#38bdf8', bg1: '#041824', bg2: '#0e3044', panel: '#0a2233', text: '#dbeafe', muted: '#7dd3fc' },
+  { id: 'sakura', name: '樱花', dark: true, accent: '#f472b6', accent2: '#fb923c', bg1: '#1a0e16', bg2: '#3a1e2e', panel: '#2a1622', text: '#fce7f3', muted: '#f9a8d4' },
+  { id: 'forest', name: '幽林', dark: true, accent: '#4ade80', accent2: '#a3e635', bg1: '#06140e', bg2: '#133422', panel: '#0c2418', text: '#dcfce7', muted: '#86efac' },
+  { id: 'ember', name: '熔岩', dark: true, accent: '#fb923c', accent2: '#f87171', bg1: '#170a06', bg2: '#351a12', panel: '#26120c', text: '#ffedd5', muted: '#fdba74' },
+  { id: 'cyber', name: '霓虹夜城', dark: true, accent: '#f0abfc', accent2: '#22d3ee', bg1: '#070310', bg2: '#2a0f47', panel: '#180632', text: '#fce7f3', muted: '#c4a1d6' },
+  { id: 'gold', name: '黑金', dark: true, accent: '#fbbf24', accent2: '#f59e0b', bg1: '#0a0a0b', bg2: '#1c1a15', panel: '#141310', text: '#f5f0e3', muted: '#b8ab8a' },
+  { id: 'mono', name: '石墨', dark: true, accent: '#cbd5e1', accent2: '#94a3b8', bg1: '#0a0a0c', bg2: '#1e1e22', panel: '#141416', text: '#e2e8f0', muted: '#94a3b8' },
+  { id: 'light', name: '白隼', dark: false, accent: '#4f46e5', accent2: '#0891b2', bg1: '#eef2f8', bg2: '#ffffff', panel: '#ffffff', text: '#1e293b', muted: '#64748b' },
+];
+
+export const PRESET_BY_ID = new Map(PRESETS.map((p) => [p.id, p]));
+
+export const DEFAULT_PRESET = 'eva';
+
+// ---------------- 工具 ----------------
+export function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  let h = String(hex || '').replace('#', '');
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  if (h.length !== 6) return { r: 139, g: 92, b: 246 };
+  return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16) };
+}
+
+/** #rrggbb + alpha → rgba() */
+export function rgba(hex: string, a: number): string {
+  if (!hex) return `rgba(255,255,255,${a})`;
+  if (hex.startsWith('rgba') || hex.startsWith('rgb')) return hex;
+  const c = hexToRgb(hex);
+  return `rgba(${c.r},${c.g},${c.b},${a})`;
+}
+
+export function hexA(hex: string, a: number): string {
+  return rgba(hex, a);
+}
+
+/** 两色混合 */
+export function mix(hex1: string, hex2: string, t: number): string {
+  const a = hexToRgb(hex1);
+  const b = hexToRgb(hex2);
+  const r = Math.round(a.r + (b.r - a.r) * t);
+  const g = Math.round(a.g + (b.g - a.g) * t);
+  const bl = Math.round(a.b + (b.b - a.b) * t);
+  return `#${[r, g, bl].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** 主题 id → Theme 对象 */
+export function presetToTheme(p: Preset): Theme {
+  const dark = p.dark;
+  return {
+    id: p.id,
+    name: p.name,
+    dark,
+    accent: p.accent,
+    accent2: p.accent2,
+    panel: rgba(p.panel, 0.86),
+    panel2: rgba(mix(p.panel, dark ? '#ffffff' : '#000000', 0.06), 0.92),
+    bg: [p.bg1, mix(p.bg1, p.bg2, 0.5), p.bg2],
+    text: p.text,
+    muted: p.muted,
+    border: dark ? rgba(p.text, 0.14) : 'rgba(15,23,42,0.12)',
+    code: {
+      bg: dark ? rgba(mix(p.bg1, '#000000', 0.35), 0.9) : '#f8fafc',
+      keyword: dark ? p.accent2 : '#7c3aed',
+      string: dark ? p.accent : '#16a34a',
+      comment: dark ? p.muted : '#94a3b8',
+      number: dark ? '#fbbf24' : '#b45309',
+      func: dark ? p.accent2 : '#0e7490',
+      plain: p.text,
+    },
+  };
+}
+
+/** 保留旧接口 */
+export const THEMES: Theme[] = PRESETS.map(presetToTheme);
+export const THEME_BY_ID = new Map(THEMES.map((t) => [t.id, t]));
+export const DEFAULT_THEME = THEME_BY_ID.get(DEFAULT_PRESET) || THEMES[0];
+
+// ---------------- 背景 ----------------
 export const BACKGROUNDS: Background[] = [
   {
-    id: 'none', name: '无背景', preview: ['#0a0a0c', '#141416'],
-    layers: [],
+    id: 'none', name: '纯净渐变', preview: ['#0b1020', '#1b2444'],
+    layers: [{ kind: 'glow', depth: 0.06, color: '#8b5cf6', opacity: 0.12 }],
   },
   {
-    id: 'city', name: '赛博雨夜', preview: ['#0a1620', '#1b2d3d'],
+    id: 'city', name: '赛博雨夜', preview: ['#05080f', '#1b2d3d'],
     layers: [
-      { kind: 'glow', depth: 0.04, color: '#22d3ee', opacity: 0.18 },
-      { kind: 'grid', depth: 0.12, color: '#a3e635', opacity: 0.07 },
-      { kind: 'streak', depth: 0.3, color: '#22d3ee', opacity: 0.12 },
-      { kind: 'dots', depth: 0.55, color: '#a3e635', opacity: 0.25 },
-      { kind: 'beam', depth: 0.8, color: '#c084fc', opacity: 0.09 },
+      { kind: 'glow', depth: 0.08, color: '#22d3ee', opacity: 0.16 },
+      { kind: 'grid', depth: 0.2, color: '#22d3ee', opacity: 0.06 },
+      { kind: 'dots', depth: 0.45, color: '#a3e635', opacity: 0.2 },
+      { kind: 'streak', depth: 0.72, color: '#22d3ee', opacity: 0.12 },
     ],
   },
   {
-    id: 'void', name: '深空轨道', preview: ['#0b0d18', '#1e2235'],
+    id: 'void', name: '深空星云', preview: ['#07060f', '#1a1035'],
     layers: [
-      { kind: 'glow', depth: 0.03, color: '#818cf8', opacity: 0.2 },
-      { kind: 'dots', depth: 0.2, color: '#e2e8f0', opacity: 0.35 },
-      { kind: 'streak', depth: 0.45, color: '#c084fc', opacity: 0.08 },
-      { kind: 'beam', depth: 0.75, color: '#818cf8', opacity: 0.1 },
+      { kind: 'glow', depth: 0.05, color: '#8b5cf6', opacity: 0.2 },
+      { kind: 'dots', depth: 0.3, color: '#e2e8f0', opacity: 0.3 },
+      { kind: 'dots', depth: 0.7, color: '#c084fc', opacity: 0.18 },
     ],
   },
   {
     id: 'ocean', name: '深海裂隙', preview: ['#041824', '#0e3044'],
     layers: [
-      { kind: 'glow', depth: 0.05, color: '#22d3ee', opacity: 0.16 },
-      { kind: 'beam', depth: 0.18, color: '#38bdf8', opacity: 0.1 },
-      { kind: 'streak', depth: 0.4, color: '#22d3ee', opacity: 0.1 },
-      { kind: 'dots', depth: 0.65, color: '#7dd3fc', opacity: 0.2 },
+      { kind: 'glow', depth: 0.06, color: '#22d3ee', opacity: 0.18 },
+      { kind: 'beam', depth: 0.24, color: '#38bdf8', opacity: 0.1 },
+      { kind: 'streak', depth: 0.6, color: '#22d3ee', opacity: 0.1 },
     ],
   },
   {
     id: 'forest', name: '幽林萤火', preview: ['#06140e', '#133422'],
     layers: [
-      { kind: 'glow', depth: 0.04, color: '#4ade80', opacity: 0.15 },
-      { kind: 'dots', depth: 0.25, color: '#a3e635', opacity: 0.3 },
-      { kind: 'streak', depth: 0.5, color: '#4ade80', opacity: 0.07 },
-      { kind: 'dots', depth: 0.8, color: '#fbbf24', opacity: 0.18 },
+      { kind: 'glow', depth: 0.06, color: '#4ade80', opacity: 0.16 },
+      { kind: 'dots', depth: 0.4, color: '#fbbf24', opacity: 0.22 },
+      { kind: 'dots', depth: 0.75, color: '#a3e635', opacity: 0.15 },
     ],
   },
   {
     id: 'sakura', name: '樱落', preview: ['#1a0e16', '#3a1e2e'],
     layers: [
-      { kind: 'glow', depth: 0.05, color: '#f472b6', opacity: 0.16 },
-      { kind: 'dots', depth: 0.3, color: '#f9a8d4', opacity: 0.28 },
-      { kind: 'streak', depth: 0.6, color: '#fb923c', opacity: 0.08 },
+      { kind: 'glow', depth: 0.06, color: '#f472b6', opacity: 0.18 },
+      { kind: 'dots', depth: 0.42, color: '#f9a8d4', opacity: 0.25 },
+      { kind: 'streak', depth: 0.7, color: '#fb923c', opacity: 0.1 },
     ],
   },
   {
@@ -211,3 +209,158 @@ export const BACKGROUNDS: Background[] = [
 
 export const BG_BY_ID = new Map(BACKGROUNDS.map((b) => [b.id, b]));
 export const DEFAULT_BG = BACKGROUNDS[1];
+
+// ---------------- 完整 UI 配置（与 ui-studio.js 同构） ----------------
+export interface UiColors {
+  accent: string;
+  accent2: string;
+  bg1: string;
+  bg2: string;
+  panel: string;
+  text: string;
+  muted: string;
+}
+
+export interface UiGlass {
+  blur: number;
+  opacity: number;
+  radius: number;
+  glow: number;
+}
+
+export interface UiConfig {
+  v: number;
+  preset: string;
+  colors: UiColors;
+  dark: boolean;
+  scene: string;
+  wallpaper: string;
+  wallpaperBlur: number;
+  wallpaperDim: number;
+  parallax: number;
+  scanlines: boolean;
+  vignette: boolean;
+  particles: boolean;
+  glass: UiGlass;
+  font: string;
+  scale: number;
+  density: number;
+  motion: boolean;
+  customCss: string;
+  fab: { x: number | null; y: number | null; hidden: boolean };
+  // OJ 专属
+  ojLayout: 'sidebar' | 'topbar';
+  splitRatio: number;
+}
+
+export const UI_KEY = 'hub_ui_studio_v1';
+
+export function defaultColorsFor(p: Preset): UiColors {
+  return {
+    accent: p.accent, accent2: p.accent2,
+    bg1: p.bg1, bg2: p.bg2, panel: p.panel,
+    text: p.text, muted: p.muted,
+  };
+}
+
+export function freshUi(presetId?: string): UiConfig {
+  const p = PRESET_BY_ID.get(presetId || DEFAULT_PRESET) || PRESETS[0];
+  return {
+    v: 1,
+    preset: p.id,
+    colors: defaultColorsFor(p),
+    dark: p.dark,
+    scene: 'none',
+    wallpaper: '',
+    wallpaperBlur: 0,
+    wallpaperDim: 38,
+    parallax: 50,
+    scanlines: false,
+    vignette: true,
+    particles: false,
+    glass: { blur: 18, opacity: 86, radius: 16, glow: 40 },
+    font: 'sans',
+    scale: 100,
+    density: 100,
+    motion: true,
+    customCss: '',
+    fab: { x: null, y: null, hidden: true },
+    ojLayout: 'sidebar',
+    splitRatio: 50,
+  };
+}
+
+function mergeDeep<T>(base: T, patch: any): T {
+  if (!patch || typeof patch !== 'object') return base;
+  const out: any = Array.isArray(base) ? [...(base as any)] : { ...(base as any) };
+  Object.keys(patch).forEach((k) => {
+    const v = patch[k];
+    if (v === undefined) return;
+    if (v && typeof v === 'object' && !Array.isArray(v)
+      && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k])) {
+      out[k] = mergeDeep(out[k], v);
+    } else {
+      out[k] = v;
+    }
+  });
+  return out as T;
+}
+
+export function loadUi(): UiConfig {
+  try {
+    const raw = localStorage.getItem(UI_KEY);
+    if (!raw) return freshUi();
+    const parsed = JSON.parse(raw);
+    const base = freshUi(parsed.preset);
+    const merged = mergeDeep(base, parsed);
+    if (!merged.colors) merged.colors = defaultColorsFor(PRESET_BY_ID.get(merged.preset) || PRESETS[0]);
+    return merged;
+  } catch {
+    return freshUi();
+  }
+}
+
+export function saveUi(cfg: UiConfig) {
+  try { localStorage.setItem(UI_KEY, JSON.stringify(cfg)); } catch { /* 超配额忽略 */ }
+}
+
+/** 从 UiConfig 构造 Theme（支持任意自定义颜色） */
+export function themeFromUi(ui: UiConfig): Theme {
+  const c = ui.colors;
+  const dark = ui.dark !== false;
+  return {
+    id: ui.preset || 'custom',
+    name: (PRESET_BY_ID.get(ui.preset) || { name: '自定义' }).name,
+    dark,
+    accent: c.accent,
+    accent2: c.accent2,
+    panel: rgba(c.panel, Math.max(0.35, Math.min(0.98, ui.glass.opacity / 100))),
+    panel2: rgba(mix(c.panel, dark ? '#ffffff' : '#000000', 0.06), Math.min(0.99, ui.glass.opacity / 100 + 0.06)),
+    bg: [c.bg1, mix(c.bg1, c.bg2, 0.5), c.bg2],
+    text: c.text,
+    muted: c.muted,
+    border: dark ? rgba(c.text, 0.14) : 'rgba(15,23,42,0.12)',
+    code: {
+      bg: dark ? rgba(mix(c.bg1, '#000000', 0.35), 0.9) : '#f8fafc',
+      keyword: dark ? c.accent2 : '#7c3aed',
+      string: dark ? c.accent : '#16a34a',
+      comment: dark ? c.muted : '#94a3b8',
+      number: dark ? '#fbbf24' : '#b45309',
+      func: dark ? c.accent2 : '#0e7490',
+      plain: c.text,
+    },
+  };
+}
+
+/** 场景 id → Background 对象（场景为空时用调色板合成） */
+export function backgroundFromUi(ui: UiConfig): Background {
+  const found = BG_BY_ID.get(ui.scene);
+  if (found) return found;
+  const c = ui.colors;
+  return {
+    id: 'none',
+    name: '纯净渐变',
+    preview: [c.bg1, c.bg2],
+    layers: [{ kind: 'glow', depth: 0.06, color: c.accent, opacity: 0.14 }],
+  };
+}

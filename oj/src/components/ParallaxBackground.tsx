@@ -1,29 +1,33 @@
-// 多层视差背景：程序化生成「图片级」场景（不依赖外部图片，避免 CDN 问题）
-// 每套背景由 4-6 层组成，每层用 canvas 绘制成纹理，按深度不同跟随鼠标
+// 背景层：真实壁纸 + 8 种程序化场景 + 扫描线/暗角
 import { useEffect, useRef } from 'react';
-import type { Background, Theme } from '../themes';
+import type { Background, Theme, UiConfig } from '../themes';
 
 interface Props {
   theme: Theme;
   background: Background;
+  ui: UiConfig;
+  /** 视差强度 0..1 */
   intensity?: number;
 }
 
 interface Star { x: number; y: number; r: number; a: number; tw: number }
 
-export default function ParallaxBackground({ theme, background, intensity = 1 }: Props) {
+export default function ParallaxBackground({ theme, background, ui, intensity = 0.5 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mouseRef = useRef({ x: 0, y: 0 });
   const smoothRef = useRef({ x: 0, y: 0 });
   const rafRef = useRef(0);
   const themeRef = useRef(theme);
   const bgRef = useRef(background);
+  const uiRef = useRef(ui);
   const intRef = useRef(intensity);
   const starsRef = useRef<Star[]>([]);
   const sizeRef = useRef({ w: 0, h: 0 });
+  const startedRef = useRef(false);
 
   useEffect(() => { themeRef.current = theme; }, [theme]);
   useEffect(() => { bgRef.current = background; }, [background]);
+  useEffect(() => { uiRef.current = ui; }, [ui]);
   useEffect(() => { intRef.current = intensity; }, [intensity]);
 
   useEffect(() => {
@@ -32,18 +36,6 @@ export default function ParallaxBackground({ theme, background, intensity = 1 }:
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-
-    const resize = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      sizeRef.current = { w, h };
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      seedStars(w, h);
-    };
 
     const seedStars = (w: number, h: number) => {
       const arr: Star[] = [];
@@ -58,6 +50,18 @@ export default function ParallaxBackground({ theme, background, intensity = 1 }:
         });
       }
       starsRef.current = arr;
+    };
+
+    const resize = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      sizeRef.current = { w, h };
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      seedStars(w, h);
     };
 
     const onMove = (e: MouseEvent) => {
@@ -81,9 +85,14 @@ export default function ParallaxBackground({ theme, background, intensity = 1 }:
       sm.x += (mouseRef.current.x - sm.x) * Math.min(1, dt * 5);
       sm.y += (mouseRef.current.y - sm.y) * Math.min(1, dt * 5);
 
-      render(ctx, themeRef.current, bgRef.current, sm.x * intRef.current, sm.y * intRef.current, starsRef.current, t, sizeRef.current);
+      render(
+        ctx, themeRef.current, bgRef.current, uiRef.current,
+        sm.x * intRef.current, sm.y * intRef.current,
+        starsRef.current, t, sizeRef.current,
+      );
     };
     rafRef.current = requestAnimationFrame(loop);
+    startedRef.current = true;
 
     return () => {
       cancelAnimationFrame(rafRef.current);
@@ -92,11 +101,74 @@ export default function ParallaxBackground({ theme, background, intensity = 1 }:
     };
   }, []);
 
+  const hasWallpaper = !!ui.wallpaper;
+  const dim = Math.max(0, Math.min(90, ui.wallpaperDim || 0));
+  const blur = Math.max(0, Math.min(28, ui.wallpaperBlur || 0));
+
   return (
-    <canvas
-      ref={canvasRef}
-      style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', zIndex: 0, pointerEvents: 'none' }}
-    />
+    <>
+      {/* 真实壁纸层 */}
+      {hasWallpaper && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: '-8%',
+            zIndex: 0,
+            pointerEvents: 'none',
+            backgroundImage: `url("${ui.wallpaper}")`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            filter: blur > 0 ? `blur(${blur}px) saturate(1.05)` : 'none',
+            transform: `translate3d(${smoothRef.current.x * -10 * intensity}px, ${smoothRef.current.y * -10 * intensity}px, 0) scale(1.06)`,
+            transition: 'transform .1s linear',
+          }}
+        />
+      )}
+
+      {/* 暗化遮罩 */}
+      {hasWallpaper && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none',
+            background: `rgba(0,0,0,${dim / 100})`,
+          }}
+        />
+      )}
+
+      {/* 程序化场景 */}
+      <canvas
+        ref={canvasRef}
+        style={{
+          position: 'fixed', inset: 0, width: '100%', height: '100%',
+          zIndex: hasWallpaper ? 0 : 0,
+          pointerEvents: 'none',
+          opacity: hasWallpaper ? 0.55 : 1,
+          mixBlendMode: hasWallpaper ? 'screen' : 'normal',
+        }}
+      />
+
+      {/* 扫描线 */}
+      {ui.scanlines && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, zIndex: 1, pointerEvents: 'none',
+            background: 'repeating-linear-gradient(0deg,rgba(0,0,0,0.16) 0 1px,transparent 1px 3px)',
+            opacity: 0.5,
+            mixBlendMode: 'multiply',
+          }}
+        />
+      )}
+
+      {/* 暗角 */}
+      {ui.vignette && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, zIndex: 1, pointerEvents: 'none',
+            background: `radial-gradient(circle at 50% 40%,transparent 35%,rgba(0,0,0,0.5) 100%)`,
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -104,6 +176,7 @@ function render(
   ctx: CanvasRenderingContext2D,
   theme: Theme,
   bg: Background,
+  ui: UiConfig,
   mx: number,
   my: number,
   stars: Star[],
@@ -113,70 +186,69 @@ function render(
   const { w, h } = size;
   if (!w || !h) return;
 
+  const c = ui.colors;
+  const depth = Math.max(0, Math.min(100, ui.parallax || 0)) / 100;
+  const kx = mx * depth * 60;
+  const ky = my * depth * 60;
+
   // 底色
   const g = ctx.createLinearGradient(0, 0, w * 0.6, h);
-  g.addColorStop(0, theme.bg[0]);
+  g.addColorStop(0, c.bg1);
   g.addColorStop(0.55, theme.bg[1]);
-  g.addColorStop(1, theme.bg[2]);
+  g.addColorStop(1, c.bg2);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
-  const kind = bg.id;
-  if (kind === 'none') return;
-
-  // ---- 第 1 层（最远）：大气光晕 ----
-  drawGlow(ctx, w, h, mx * 6, my * 6, theme.accent, 0.13);
-
-  // ---- 第 2 层：远景（星空 / 城市轮廓 / 光带） ----
-  if (kind === 'city' || kind === 'matrix') {
-    drawSkyline(ctx, w, h, mx * 16, my * 10, theme, 0.16, 0.55);
-  } else if (kind === 'void' || kind === 'ocean') {
-    drawStarfield(ctx, w, h, mx * 14, my * 9, stars, time, 0.5);
-  } else if (kind === 'forest') {
-    drawTreeLayer(ctx, w, h, mx * 18, my * 10, theme, 0.55, 0.18);
-  } else if (kind === 'sakura') {
-    drawPetals(ctx, w, h, mx * 20, my * 12, theme, time, 26, 0.3);
-  } else if (kind === 'ember') {
-    drawEmbers(ctx, w, h, mx * 16, my * 10, time, 34, 0.35);
+  const scene = ui.scene || 'none';
+  if (scene === 'none') {
+    // 纯渐变 + 光晕
+    drawGlow(ctx, w, h, kx * 0.1, ky * 0.1, c.accent, 0.12);
+    return;
   }
 
-  // ---- 第 3 层：中景（主要的「图」） ----
-  if (kind === 'city') {
-    drawSkyline(ctx, w, h, mx * 34, my * 20, theme, 0.3, 0.85);
-    drawRain(ctx, w, h, mx * 42, my * 26, theme, time, 0.16);
-  } else if (kind === 'void') {
-    drawNebula(ctx, w, h, mx * 30, my * 18, theme, time);
-  } else if (kind === 'ocean') {
-    drawWaves(ctx, w, h, mx * 30, my * 16, theme, time);
-  } else if (kind === 'forest') {
-    drawTreeLayer(ctx, w, h, mx * 36, my * 20, theme, 0.75, 0.4);
-    drawFireflies(ctx, w, h, mx * 46, my * 28, time, 30, 0.7);
-  } else if (kind === 'sakura') {
-    drawPetals(ctx, w, h, mx * 40, my * 24, theme, time, 22, 0.55);
-  } else if (kind === 'ember') {
-    drawEmbers(ctx, w, h, mx * 34, my * 20, time, 26, 0.6);
-    drawLavaGlow(ctx, w, h, mx * 28, my * 16, time);
-  } else if (kind === 'matrix') {
-    drawMatrix(ctx, w, h, mx * 30, my * 18, theme, time, 0.28);
-  }
+  // 主光晕
+  drawGlow(ctx, w, h, kx * 0.1, ky * 0.1, c.accent, 0.14);
 
-  // ---- 第 4 层：近景（前景遮挡，最强视差） ----
-  if (kind === 'city' || kind === 'matrix') {
-    drawSkyline(ctx, w, h, mx * 62, my * 36, { ...theme, bg: [theme.bg[0], theme.bg[0], theme.bg[0]] } as Theme, 0.55, 1.0);
-  } else if (kind === 'forest') {
-    drawTreeLayer(ctx, w, h, mx * 58, my * 34, theme, 0.95, 0.55);
-  } else if (kind === 'ocean') {
-    drawWaves(ctx, w, h, mx * 56, my * 32, theme, time * 1.4);
-  } else if (kind === 'void') {
-    drawStarfield(ctx, w, h, mx * 60, my * 36, stars, time, 0.9);
+  if (scene === 'city') {
+    drawSkyline(ctx, w, h, kx * 0.4, ky * 0.25, c, 0.5);
+    drawRain(ctx, w, h, kx * 0.6, ky * 0.35, c, time);
+    drawSkyline(ctx, w, h, kx * 0.95, ky * 0.55, c, 1);
+  } else if (scene === 'void') {
+    drawStars(ctx, w, h, kx * 0.3, ky * 0.2, stars, time, 0.6);
+    drawNebula(ctx, w, h, kx * 0.5, ky * 0.3, c, time);
+    drawStars(ctx, w, h, kx * 0.85, ky * 0.5, stars, time, 1);
+  } else if (scene === 'ocean') {
+    drawBeams(ctx, w, h, kx * 0.4, ky * 0.2, c);
+    drawWaves(ctx, w, h, kx * 0.6, ky * 0.3, c, time);
+    drawWaves(ctx, w, h, kx * 1.0, ky * 0.6, c, time * 1.4);
+  } else if (scene === 'forest') {
+    drawTrees(ctx, w, h, kx * 0.4, c, 0.5);
+    drawFireflies(ctx, w, h, kx * 0.7, ky * 0.4, time);
+    drawTrees(ctx, w, h, kx * 1.0, c, 1);
+  } else if (scene === 'sakura') {
+    drawPetals(ctx, w, h, kx * 0.5, ky * 0.3, c, time, 26, 0.45);
+    drawPetals(ctx, w, h, kx * 0.95, ky * 0.6, c, time, 20, 0.85);
+  } else if (scene === 'ember') {
+    drawEmbers(ctx, w, h, kx * 0.5, ky * 0.3, c, time);
+    drawLava(ctx, w, h, kx * 0.7, ky * 0.4, time);
+  } else if (scene === 'matrix') {
+    drawSkyline(ctx, w, h, kx * 0.35, ky * 0.2, c, 0.42);
+    drawMatrix(ctx, w, h, kx * 0.7, ky * 0.4, c, time);
+  } else {
+    // 保底：用 background.layers 渲染
+    for (const L of bg.layers) {
+      const ox = kx * L.depth * 4;
+      const oy = ky * L.depth * 4;
+      if (L.kind === 'glow') drawGlow(ctx, w, h, ox, oy, L.color || c.accent, L.opacity);
+      else if (L.kind === 'dots') drawStars(ctx, w, h, ox, oy, stars, time, L.opacity * 2);
+      else if (L.kind === 'grid') drawGrid(ctx, w, h, ox, oy, L.color, L.opacity);
+      else if (L.kind === 'beam') drawBeams(ctx, w, h, ox, oy, { accent: L.color } as any);
+      else if (L.kind === 'streak') drawRain(ctx, w, h, ox, oy, { accent: L.color } as any, time);
+    }
   }
-
-  // ---- 第 5 层：扫描线 / 暗角 ----
-  drawVignette(ctx, w, h);
-  if (kind === 'city' || kind === 'matrix') drawScanlines(ctx, w, h);
 }
 
-// ---------------- 各层绘制 ----------------
+// ---------------- 各场景 ----------------
 
 function drawGlow(ctx: CanvasRenderingContext2D, w: number, h: number, ox: number, oy: number, color: string, alpha: number) {
   const cx = w * 0.5 + ox;
@@ -190,14 +262,14 @@ function drawGlow(ctx: CanvasRenderingContext2D, w: number, h: number, ox: numbe
   ctx.fillRect(0, 0, w, h);
 }
 
-function drawStarfield(
+function drawStars(
   ctx: CanvasRenderingContext2D, w: number, h: number,
   ox: number, oy: number, stars: Star[], time: number, alpha: number,
 ) {
   ctx.save();
   for (const s of stars) {
     const tw = 0.6 + 0.4 * Math.sin(time / 800 + s.tw);
-    ctx.globalAlpha = s.a * tw * alpha;
+    ctx.globalAlpha = s.a * tw * Math.min(1, alpha);
     ctx.fillStyle = '#dbeafe';
     ctx.beginPath();
     ctx.arc(s.x + ox, s.y + oy, s.r, 0, Math.PI * 2);
@@ -206,65 +278,70 @@ function drawStarfield(
   ctx.restore();
 }
 
+function drawNebula(ctx: CanvasRenderingContext2D, w: number, h: number, ox: number, oy: number, c: any, time: number) {
+  for (let i = 0; i < 4; i++) {
+    const cx = w * (0.2 + i * 0.22) + ox + Math.sin(time / 4200 + i) * 38;
+    const cy = h * (0.28 + (i % 2) * 0.3) + oy + Math.cos(time / 5200 + i) * 26;
+    const r = Math.max(w, h) * (0.2 + (i % 3) * 0.07);
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    const col = i % 2 === 0 ? c.accent : c.accent2;
+    grad.addColorStop(0, hexA(col, 0.15));
+    grad.addColorStop(0.45, hexA(col, 0.05));
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  }
+}
+
 function drawSkyline(
   ctx: CanvasRenderingContext2D, w: number, h: number,
-  ox: number, oy: number, theme: Theme, alpha: number, scale: number,
+  ox: number, oy: number, c: any, alpha: number,
 ) {
   ctx.save();
   ctx.globalAlpha = alpha;
-  const baseY = h * 0.78 + oy;
-  const dark = theme.id === 'light' ? '#cbd5e1' : '#050a12';
+  const baseY = h * 0.8 + oy;
+  const dark = '#05080f';
   ctx.fillStyle = dark;
 
-  // 用确定性伪随机保证轮廓稳定
   let seed = 1337;
   const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 
-  const bw = 46 * scale;
+  const bw = 58;
   const start = Math.floor(-ox / bw) - 1;
   const count = Math.ceil(w / bw) + 3;
   for (let i = 0; i < count; i++) {
     const idx = start + i;
-    const bh = (0.1 + rnd() * 0.42) * h * scale;
+    const bh = (0.1 + rnd() * 0.4) * h;
     const bx = idx * bw + (ox % bw);
     ctx.fillRect(bx, baseY - bh, bw * 0.86, bh);
 
-    // 窗户
-    if (scale > 0.6) {
-      ctx.save();
-      ctx.globalAlpha = alpha * 0.9;
+    if (alpha > 0.8) {
       const cols = 2;
-      const rows = Math.floor(bh / (16 * scale));
-      for (let c = 0; c < cols; c++) {
-        for (let r = 0; r < rows; r++) {
-          if (rnd() > 0.45) continue;
-          const wx = bx + 8 * scale + c * 16 * scale;
-          const wy = baseY - bh + 10 * scale + r * 16 * scale;
-          ctx.fillStyle = rnd() > 0.5 ? hexA(theme.accent, 0.7) : hexA(theme.accent2, 0.55);
-          ctx.fillRect(wx, wy, 5 * scale, 7 * scale);
+      const rows = Math.floor(bh / 20);
+      for (let ci = 0; ci < cols; ci++) {
+        for (let ri = 0; ri < rows; ri++) {
+          if (rnd() > 0.42) continue;
+          ctx.fillStyle = rnd() > 0.5 ? hexA(c.accent, 0.75) : hexA(c.accent2, 0.55);
+          ctx.fillRect(bx + 10 + ci * 20, baseY - bh + 12 + ri * 20, 6, 8);
         }
       }
-      ctx.restore();
+      ctx.fillStyle = dark;
     }
   }
   ctx.restore();
 }
 
-function drawRain(
-  ctx: CanvasRenderingContext2D, w: number, h: number,
-  ox: number, oy: number, theme: Theme, time: number, alpha: number,
-) {
+function drawRain(ctx: CanvasRenderingContext2D, w: number, h: number, ox: number, oy: number, c: any, time: number) {
   ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.strokeStyle = hexA(theme.accent, 0.8);
+  ctx.globalAlpha = 0.18;
+  ctx.strokeStyle = hexA(c.accent, 0.9);
   ctx.lineWidth = 1;
-  const n = 120;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < 110; i++) {
     const seed = (i * 9301 + 49297) % 233280;
     const rx = (seed / 233280) * w;
-    const speed = 380 + (i % 7) * 60;
+    const speed = 420 + (i % 7) * 70;
     const ry = ((time * speed / 1000 + i * 137) % (h + 120)) - 60;
-    const len = 12 + (i % 5) * 8;
+    const len = 12 + (i % 5) * 9;
     ctx.beginPath();
     ctx.moveTo(rx + ox, ry + oy);
     ctx.lineTo(rx + ox - len * 0.25, ry + oy + len);
@@ -273,33 +350,29 @@ function drawRain(
   ctx.restore();
 }
 
-function drawNebula(
-  ctx: CanvasRenderingContext2D, w: number, h: number,
-  ox: number, oy: number, theme: Theme, time: number,
-) {
+function drawBeams(ctx: CanvasRenderingContext2D, w: number, h: number, ox: number, oy: number, c: any) {
   ctx.save();
-  for (let i = 0; i < 4; i++) {
-    const cx = w * (0.2 + i * 0.22) + ox + Math.sin(time / 4000 + i) * 40;
-    const cy = h * (0.3 + (i % 2) * 0.3) + oy + Math.cos(time / 5000 + i) * 30;
-    const r = Math.max(w, h) * (0.22 + (i % 3) * 0.08);
-    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-    const col = i % 2 === 0 ? theme.accent : theme.accent2;
-    grad.addColorStop(0, hexA(col, 0.14));
-    grad.addColorStop(0.45, hexA(col, 0.05));
+  for (let i = 0; i < 3; i++) {
+    const x = w * (0.2 + i * 0.3) + ox;
+    const grad = ctx.createLinearGradient(x, 0, x + 120, h);
+    grad.addColorStop(0, hexA(c.accent2 || c.accent, 0.1));
     grad.addColorStop(1, 'transparent');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
+    ctx.beginPath();
+    ctx.moveTo(x, 0 + oy);
+    ctx.lineTo(x + 150, 0 + oy);
+    ctx.lineTo(x + 300, h + oy);
+    ctx.lineTo(x + 90, h + oy);
+    ctx.closePath();
+    ctx.fill();
   }
   ctx.restore();
 }
 
-function drawWaves(
-  ctx: CanvasRenderingContext2D, w: number, h: number,
-  ox: number, oy: number, theme: Theme, time: number,
-) {
+function drawWaves(ctx: CanvasRenderingContext2D, w: number, h: number, ox: number, oy: number, c: any, time: number) {
   ctx.save();
-  for (let layer = 0; layer < 4; layer++) {
-    const yBase = h * (0.55 + layer * 0.11) + oy;
+  for (let layer = 0; layer < 3; layer++) {
+    const yBase = h * (0.55 + layer * 0.13) + oy;
     const amp = 8 + layer * 5;
     const freq = 0.004 + layer * 0.0015;
     ctx.beginPath();
@@ -310,9 +383,9 @@ function drawWaves(
     }
     ctx.lineTo(w, h);
     ctx.closePath();
-    ctx.fillStyle = hexA(theme.accent, 0.05 + layer * 0.03);
+    ctx.fillStyle = hexA(c.accent, 0.05 + layer * 0.03);
     ctx.fill();
-    ctx.strokeStyle = hexA(theme.accent2, 0.16 + layer * 0.05);
+    ctx.strokeStyle = hexA(c.accent2, 0.16 + layer * 0.05);
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     for (let x = 0; x <= w; x += 8) {
@@ -324,31 +397,26 @@ function drawWaves(
   ctx.restore();
 }
 
-function drawTreeLayer(
-  ctx: CanvasRenderingContext2D, w: number, h: number,
-  ox: number, oy: number, theme: Theme, alpha: number, scale: number,
-) {
+function drawTrees(ctx: CanvasRenderingContext2D, w: number, h: number, ox: number, c: any, alpha: number) {
+  const baseY = h + 6;
   ctx.save();
   ctx.globalAlpha = alpha;
-  const baseY = h + oy * 0.3;
   let seed = 4242;
   const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
-  const n = 14;
+  const n = 15;
   for (let i = 0; i < n; i++) {
-    const tx = (i / n) * (w + 200) - 100 + ox * (0.5 + scale * 0.5);
-    const th = (140 + rnd() * 260) * scale;
-    const tw = (30 + rnd() * 40) * scale;
-    ctx.fillStyle = theme.id === 'light' ? '#94a3b8' : '#04140c';
-    // 树干
+    const tx = (i / n) * (w + 220) - 110 + ox * (0.4 + alpha * 0.6);
+    const th = (150 + rnd() * 280) * (0.5 + alpha * 0.5);
+    const tw = (32 + rnd() * 44) * (0.5 + alpha * 0.5);
+    ctx.fillStyle = alpha > 0.8 ? '#03130b' : '#052014';
     ctx.fillRect(tx - tw * 0.1, baseY - th, tw * 0.2, th);
-    // 树冠（三角形层叠）
     for (let k = 0; k < 3; k++) {
-      const cy2 = baseY - th + k * th * 0.22;
+      const cy = baseY - th + k * th * 0.22;
       const cw = tw * (1 - k * 0.22);
       ctx.beginPath();
-      ctx.moveTo(tx, cy2 - th * 0.3);
-      ctx.lineTo(tx - cw, cy2 + th * 0.14);
-      ctx.lineTo(tx + cw, cy2 + th * 0.14);
+      ctx.moveTo(tx, cy - th * 0.32);
+      ctx.lineTo(tx - cw, cy + th * 0.14);
+      ctx.lineTo(tx + cw, cy + th * 0.14);
       ctx.closePath();
       ctx.fill();
     }
@@ -356,23 +424,20 @@ function drawTreeLayer(
   ctx.restore();
 }
 
-function drawFireflies(
-  ctx: CanvasRenderingContext2D, w: number, h: number,
-  ox: number, oy: number, time: number, count: number, alpha: number,
-) {
+function drawFireflies(ctx: CanvasRenderingContext2D, w: number, h: number, ox: number, oy: number, time: number) {
   ctx.save();
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < 30; i++) {
     const seed = (i * 7919) % 1000;
-    const fx = ((seed / 1000) * w + Math.sin(time / 2000 + i) * 60 + ox) % (w + 40);
-    const fy = ((seed * 1.7) % h + Math.cos(time / 2600 + i * 1.3) * 40 + oy);
+    const fx = ((seed / 1000) * w + Math.sin(time / 2100 + i) * 60 + ox) % (w + 40);
+    const fy = ((seed * 1.7) % h + Math.cos(time / 2700 + i * 1.3) * 40 + oy);
     const pulse = 0.35 + 0.65 * Math.abs(Math.sin(time / 700 + i));
-    ctx.globalAlpha = alpha * pulse;
-    const grad = ctx.createRadialGradient(fx, fy, 0, fx, fy, 8);
-    grad.addColorStop(0, 'rgba(250,204,21,0.95)');
-    grad.addColorStop(1, 'rgba(250,204,21,0)');
-    ctx.fillStyle = grad;
+    ctx.globalAlpha = pulse;
+    const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, 9);
+    g.addColorStop(0, 'rgba(250,204,21,0.95)');
+    g.addColorStop(1, 'rgba(250,204,21,0)');
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(fx, fy, 8, 0, Math.PI * 2);
+    ctx.arc(fx, fy, 9, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -380,13 +445,13 @@ function drawFireflies(
 
 function drawPetals(
   ctx: CanvasRenderingContext2D, w: number, h: number,
-  ox: number, oy: number, theme: Theme, time: number, count: number, alpha: number,
+  ox: number, oy: number, c: any, time: number, count: number, alpha: number,
 ) {
   ctx.save();
   for (let i = 0; i < count; i++) {
     const seed = (i * 6151) % 1000;
-    const speed = 28 + (i % 5) * 12;
-    const px = ((seed / 1000) * w + Math.sin(time / 1800 + i * 2) * 70 + ox) % (w + 60);
+    const speed = 30 + (i % 5) * 13;
+    const px = ((seed / 1000) * w + Math.sin(time / 1900 + i * 2) * 72 + ox) % (w + 60);
     const py = ((time / 1000) * speed + i * 97 + oy) % (h + 60) - 30;
     const rot = (time / 900 + i) % (Math.PI * 2);
     const size = 4 + (i % 4) * 2;
@@ -394,7 +459,7 @@ function drawPetals(
     ctx.translate(px, py);
     ctx.rotate(rot);
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = i % 3 === 0 ? hexA(theme.accent2, 0.75) : hexA(theme.accent, 0.7);
+    ctx.fillStyle = i % 3 === 0 ? hexA(c.accent2, 0.75) : hexA(c.accent, 0.7);
     ctx.beginPath();
     ctx.ellipse(0, 0, size, size * 0.55, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -403,24 +468,21 @@ function drawPetals(
   ctx.restore();
 }
 
-function drawEmbers(
-  ctx: CanvasRenderingContext2D, w: number, h: number,
-  ox: number, oy: number, time: number, count: number, alpha: number,
-) {
+function drawEmbers(ctx: CanvasRenderingContext2D, w: number, h: number, ox: number, oy: number, c: any, time: number) {
   ctx.save();
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < 34; i++) {
     const seed = (i * 3571) % 1000;
-    const speed = 40 + (i % 6) * 22;
-    const ex = ((seed / 1000) * w + Math.sin(time / 1500 + i * 1.7) * 30 + ox) % (w + 40);
+    const speed = 42 + (i % 6) * 24;
+    const ex = ((seed / 1000) * w + Math.sin(time / 1600 + i * 1.7) * 28 + ox) % (w + 40);
     const ey = h - (((time / 1000) * speed + i * 83) % (h + 80)) + oy;
-    const size = 1.5 + (i % 4) * 1.2;
-    const pulse = 0.4 + 0.6 * Math.abs(Math.sin(time / 500 + i));
-    ctx.globalAlpha = alpha * pulse;
-    const grad = ctx.createRadialGradient(ex, ey, 0, ex, ey, size * 3);
-    grad.addColorStop(0, 'rgba(251,146,60,0.95)');
-    grad.addColorStop(0.5, 'rgba(248,113,113,0.5)');
-    grad.addColorStop(1, 'rgba(248,113,113,0)');
-    ctx.fillStyle = grad;
+    const size = 1.6 + (i % 4) * 1.2;
+    const pulse = 0.4 + 0.6 * Math.abs(Math.sin(time / 520 + i));
+    ctx.globalAlpha = pulse;
+    const g = ctx.createRadialGradient(ex, ey, 0, ex, ey, size * 3);
+    g.addColorStop(0, 'rgba(251,146,60,0.95)');
+    g.addColorStop(0.5, 'rgba(248,113,113,0.5)');
+    g.addColorStop(1, 'rgba(248,113,113,0)');
+    ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(ex, ey, size * 3, 0, Math.PI * 2);
     ctx.fill();
@@ -428,39 +490,30 @@ function drawEmbers(
   ctx.restore();
 }
 
-function drawLavaGlow(
-  ctx: CanvasRenderingContext2D, w: number, h: number,
-  ox: number, oy: number, time: number,
-) {
-  ctx.save();
-  const baseY = h + oy * 0.5;
-  const grad = ctx.createLinearGradient(0, h * 0.6, 0, baseY);
-  const pulse = 0.5 + 0.5 * Math.sin(time / 1600);
+function drawLava(ctx: CanvasRenderingContext2D, w: number, h: number, ox: number, oy: number, time: number) {
+  const grad = ctx.createLinearGradient(0, h * 0.62, 0, h + oy);
+  const pulse = 0.5 + 0.5 * Math.sin(time / 1700);
   grad.addColorStop(0, 'rgba(251,146,60,0)');
-  grad.addColorStop(1, `rgba(251,146,60,${0.22 + pulse * 0.1})`);
+  grad.addColorStop(1, `rgba(251,146,60,${0.2 + pulse * 0.1})`);
   ctx.fillStyle = grad;
-  ctx.fillRect(0, h * 0.6, w, h * 0.5);
-  ctx.restore();
+  ctx.fillRect(0, h * 0.62, w, h * 0.5);
 }
 
-function drawMatrix(
-  ctx: CanvasRenderingContext2D, w: number, h: number,
-  ox: number, oy: number, theme: Theme, time: number, alpha: number,
-) {
+function drawMatrix(ctx: CanvasRenderingContext2D, w: number, h: number, ox: number, oy: number, c: any, time: number) {
   ctx.save();
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha = 0.3;
   ctx.font = '13px monospace';
-  ctx.fillStyle = theme.accent;
+  ctx.fillStyle = c.accent;
   const cols = Math.ceil(w / 22) + 2;
   for (let i = 0; i < cols; i++) {
     const seed = (i * 7919) % 1000;
     const x = i * 22 + (ox % 22);
-    const speed = 40 + (seed % 60);
+    const speed = 42 + (seed % 60);
     const offset = ((time / 1000) * speed + (seed % 500)) % (h + 300) - 150;
     for (let k = 0; k < 8; k++) {
       const y = offset + k * 18 + oy * 0.2;
       if (y < -20 || y > h + 20) continue;
-      ctx.globalAlpha = alpha * (1 - k / 8) * 0.8;
+      ctx.globalAlpha = 0.3 * (1 - k / 8);
       const ch = String.fromCharCode(0x30a0 + ((seed + k * 7) % 96));
       ctx.fillText(ch, x, y);
     }
@@ -468,20 +521,23 @@ function drawMatrix(
   ctx.restore();
 }
 
-function drawVignette(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  const grad = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.78);
-  grad.addColorStop(0, 'transparent');
-  grad.addColorStop(1, 'rgba(0,0,0,0.5)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
-}
-
-function drawScanlines(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function drawGrid(ctx: CanvasRenderingContext2D, w: number, h: number, ox: number, oy: number, color: string, opacity: number) {
   ctx.save();
-  ctx.globalAlpha = 0.035;
-  ctx.fillStyle = '#000';
-  for (let y = 0; y < h; y += 3) {
-    ctx.fillRect(0, y, w, 1);
+  ctx.globalAlpha = opacity;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  const step = 46;
+  for (let x = (ox % step); x < w; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = (oy % step); y < h; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -489,8 +545,9 @@ function drawScanlines(ctx: CanvasRenderingContext2D, w: number, h: number) {
 /** #rrggbb + alpha → rgba() */
 function hexA(hex: string, a: number): string {
   if (!hex) return `rgba(255,255,255,${a})`;
-  if (hex.startsWith('rgba')) return hex;
+  if (hex.startsWith('rgba') || hex.startsWith('rgb')) return hex;
   const h = hex.replace('#', '');
+  if (h.length !== 6) return `rgba(139,92,246,${a})`;
   const r = parseInt(h.slice(0, 2), 16);
   const g = parseInt(h.slice(2, 4), 16);
   const b = parseInt(h.slice(4, 6), 16);

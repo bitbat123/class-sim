@@ -12,7 +12,8 @@ import {
   type Comment, type Contest, type Difficulty, type Language, type Problem,
   type ProblemSummary, type Solution, type Submission, type Verdict,
 } from './types';
-import { BACKGROUNDS, THEMES, THEME_BY_ID, BG_BY_ID } from './themes';
+import { FONTS, rgba } from './themes';
+import AppearanceStudio from './components/AppearanceStudio';
 
 const DEFAULT_CODE: Record<string, string> = {
   cpp: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    \n    return 0;\n}\n',
@@ -24,7 +25,7 @@ const DEFAULT_CODE: Record<string, string> = {
 const CODE_KEY = 'oj_code_';
 
 export default function App() {
-  const { theme, background, fx, me, isAdmin, route, toast, setMe, go, say } = useOj();
+  const { theme, background, ui, fx, route, toast, setMe } = useOj();
   const [booting, setBooting] = useState(true);
 
   // 恢复会话
@@ -51,28 +52,267 @@ export default function App() {
   }, [setMe]);
 
   return (
-    <div style={{ position: 'relative', minHeight: '100vh', color: theme.text }}>
-      <ParallaxBackground theme={theme} background={background} intensity={fx} />
-      <div style={{ position: 'relative', zIndex: 1 }}>
-        <TopBar />
-        <main style={{ maxWidth: 1360, margin: '0 auto', padding: '0 18px 60px' }}>
-          {booting ? (
-            <div style={{ padding: 80, textAlign: 'center', color: theme.muted }}>加载中…</div>
-          ) : (
-            <Router />
-          )}
-        </main>
+    <div
+      data-hub-dark={ui.dark ? '1' : '0'}
+      style={{
+        position: 'relative',
+        minHeight: '100vh',
+        color: theme.text,
+        fontFamily: FONTS[ui.font] || FONTS.sans,
+        zoom: Math.max(0.85, Math.min(1.15, (ui.scale || 100) / 100)),
+      }}
+    >
+      {/* 实时 CSS 变量 + 自定义 CSS */}
+      <style>{buildCssVars(ui, theme)}</style>
+      {ui.customCss ? <style>{ui.customCss}</style> : null}
+
+      <ParallaxBackground theme={theme} background={background} ui={ui} intensity={fx} />
+
+      <div style={{ position: 'relative', zIndex: 2, display: 'flex', minHeight: '100vh' }}>
+        {ui.ojLayout === 'sidebar' ? <SideRail /> : null}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {ui.ojLayout === 'topbar' ? <TopBar /> : <SlimHeader />}
+          <main
+            style={{
+              maxWidth: ui.ojLayout === 'sidebar' ? 1280 : 1360,
+              margin: '0 auto',
+              padding: ui.ojLayout === 'sidebar' ? '18px 26px 60px' : '0 18px 60px',
+            }}
+          >
+            {booting ? (
+              <div style={{ padding: 80, textAlign: 'center', color: theme.muted }}>加载中…</div>
+            ) : (
+              <Router />
+            )}
+          </main>
+        </div>
       </div>
+
       {toast && (
         <div style={{
           position: 'fixed', bottom: 28, left: '50%', transform: 'translateX(-50%)',
           background: theme.panel2, border: `1px solid ${theme.accent}`,
-          color: theme.text, padding: '10px 20px', borderRadius: 10,
-          fontSize: 13.5, zIndex: 100, boxShadow: '0 8px 30px rgba(0,0,0,0.5)',
+          color: theme.text, padding: '10px 20px', borderRadius: ui.glass.radius,
+          fontSize: 13.5, zIndex: 100, boxShadow: `0 8px 30px ${rgba(theme.accent, 0.24)}`,
+          backdropFilter: `blur(${ui.glass.blur}px)`,
         }}>{toast}</div>
       )}
     </div>
   );
+}
+
+/** 左侧编号导航栏（参考图风格） */
+function SideRail() {
+  const { theme, ui, me, tier, isAdmin, route, go, setUi } = useOj();
+  const [collapsed, setCollapsed] = useState(false);
+
+  const items = [
+    { key: 'list', no: '01', label: '题库', icon: '📋' },
+    { key: 'contests', no: '02', label: '比赛', icon: '🏁' },
+    { key: 'ranking', no: '03', label: '排行榜', icon: '🏆' },
+    { key: 'submissions', no: '04', label: '我的提交', icon: '📤' },
+    { key: 'settings', no: '05', label: '外观工坊', icon: '🎨' },
+  ] as const;
+
+  const actives: string[] = ['list', 'contests', 'ranking', 'submissions', 'settings'];
+  const cur = route.name === 'problem' ? 'list' : route.name;
+
+  return (
+    <aside style={{
+      width: collapsed ? 62 : 208,
+      flexShrink: 0,
+      borderRight: `1px solid ${theme.border}`,
+      background: `linear-gradient(180deg, ${rgba(theme.bg[0], 0.72)}, ${rgba(theme.bg[2], 0.55)})`,
+      backdropFilter: `blur(${ui.glass.blur}px) saturate(1.2)`,
+      WebkitBackdropFilter: `blur(${ui.glass.blur}px) saturate(1.2)`,
+      padding: '14px 10px',
+      position: 'sticky',
+      top: 0,
+      height: '100vh',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 4,
+      transition: 'width .2s ease',
+      zIndex: 40,
+      overflow: 'hidden',
+    }}>
+      {/* 品牌 */}
+      <div
+        onClick={() => go({ name: 'list' })}
+        style={{
+          display: 'flex', alignItems: 'center', gap: 9,
+          padding: collapsed ? '6px 0' : '6px 8px', marginBottom: 12,
+          cursor: 'pointer', justifyContent: collapsed ? 'center' : 'flex-start',
+        }}
+      >
+        <span style={{
+          width: 34, height: 34, borderRadius: 9, flexShrink: 0,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 17,
+          background: `linear-gradient(135deg, ${rgba(theme.accent, 0.24)}, ${rgba(theme.accent2, 0.16)})`,
+          border: `1px solid ${rgba(theme.accent, 0.4)}`,
+          boxShadow: `0 0 ${Math.round(ui.glass.glow / 3)}px ${rgba(theme.accent, 0.3)}`,
+        }}>⚖️</span>
+        {!collapsed && (
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700, letterSpacing: 0.4, whiteSpace: 'nowrap' }}>信息学 OJ</div>
+            <div style={{ fontSize: 9, color: theme.muted, letterSpacing: 1.1 }}>CORE ONLINE JUDGE</div>
+          </div>
+        )}
+      </div>
+
+      {/* 导航 */}
+      {items.map((it) => {
+        const on = cur === it.key && actives.includes(it.key);
+        return (
+          <button
+            key={it.key}
+            onClick={() => go({ name: it.key } as never)}
+            title={it.label}
+            style={{
+              position: 'relative',
+              display: 'flex', alignItems: 'center', gap: 10,
+              justifyContent: collapsed ? 'center' : 'flex-start',
+              background: on ? rgba(theme.accent, 0.13) : 'transparent',
+              border: '1px solid transparent',
+              borderLeft: on ? `2px solid ${theme.accent}` : '2px solid transparent',
+              color: on ? theme.accent : theme.muted,
+              padding: collapsed ? '10px 0' : '9px 11px',
+              borderRadius: 8, fontSize: 12.5, cursor: 'pointer',
+              font: 'inherit', transition: 'all .14s', fontWeight: on ? 600 : 400,
+              width: '100%', textAlign: 'left',
+            }}
+            onMouseEnter={(e) => { if (!on) { e.currentTarget.style.color = theme.text; e.currentTarget.style.background = rgba(theme.accent, 0.06); } }}
+            onMouseLeave={(e) => { if (!on) { e.currentTarget.style.color = theme.muted; e.currentTarget.style.background = 'transparent'; } }}
+          >
+            <span style={{
+              fontSize: 10, fontVariantNumeric: 'tabular-nums', minWidth: 18,
+              color: on ? theme.accent : rgba(theme.muted, 0.7), opacity: 0.9,
+            }}>{it.no}</span>
+            {!collapsed && <span style={{ flex: 1, whiteSpace: 'nowrap' }}>{it.label}</span>}
+            {!collapsed && on && <span style={{ width: 5, height: 5, borderRadius: '50%', background: theme.accent, boxShadow: `0 0 7px ${theme.accent}` }} />}
+          </button>
+        );
+      })}
+
+      {isAdmin && (
+        <button
+          onClick={() => go({ name: 'admin' })}
+          title="管理"
+          style={{
+            display: 'flex', alignItems: 'center', gap: 10,
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            background: route.name === 'admin' ? rgba(theme.accent2, 0.14) : 'transparent',
+            border: '1px solid transparent',
+            borderLeft: route.name === 'admin' ? `2px solid ${theme.accent2}` : '2px solid transparent',
+            color: route.name === 'admin' ? theme.accent2 : theme.muted,
+            padding: collapsed ? '10px 0' : '9px 11px',
+            borderRadius: 8, fontSize: 12.5, cursor: 'pointer', font: 'inherit',
+            width: '100%', textAlign: 'left',
+          }}
+        >
+          <span style={{ fontSize: 10, minWidth: 18, color: route.name === 'admin' ? theme.accent2 : rgba(theme.muted, 0.7) }}>06</span>
+          {!collapsed && <span>管理</span>}
+        </button>
+      )}
+
+      <div style={{ flex: 1 }} />
+
+      {/* 快捷开关 */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 8 }}>
+        <button
+          onClick={() => setUi({ ojLayout: 'topbar' })}
+          title="切换为顶部导航栏"
+          style={railBtn(theme)}
+        >
+          <span style={{ fontSize: 11 }}>⬒</span>
+          {!collapsed && <span style={{ fontSize: 11 }}>顶部栏</span>}
+        </button>
+        <button
+          onClick={() => setCollapsed((v) => !v)}
+          title={collapsed ? '展开' : '收起'}
+          style={railBtn(theme)}
+        >
+          <span style={{ fontSize: 11 }}>{collapsed ? '»' : '«'}</span>
+          {!collapsed && <span style={{ fontSize: 11 }}>收起</span>}
+        </button>
+      </div>
+
+      {/* 账号 */}
+      <div style={{
+        borderTop: `1px solid ${theme.border}`, paddingTop: 10,
+        display: 'flex', flexDirection: 'column', gap: 6,
+      }}>
+        {collapsed ? (
+          <div style={{ textAlign: 'center', fontSize: 15 }}>👤</div>
+        ) : (
+          <div style={{ fontSize: 11.5, color: theme.muted, paddingLeft: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {me ? (<><span style={{ color: theme.accent }}>{me}</span>{tier ? ` · ${tier}` : ''}</>) : '未登录'}
+          </div>
+        )}
+        <AuthBar />
+      </div>
+    </aside>
+  );
+}
+
+function railBtn(theme: any): React.CSSProperties {
+  return {
+    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+    background: 'transparent', border: `1px solid ${theme.border}`,
+    color: theme.muted, borderRadius: 7, padding: '6px 0',
+    fontSize: 11, cursor: 'pointer', font: 'inherit',
+  };
+}
+
+/** 侧栏模式下的顶部细条（主页链接 + 面包屑） */
+function SlimHeader() {
+  const { theme, route, ui } = useOj();
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', gap: 10,
+      padding: '10px 26px',
+      borderBottom: `1px solid ${theme.border}`,
+      background: rgba(theme.bg[0], 0.4),
+      backdropFilter: `blur(${ui.glass.blur}px)`,
+      position: 'sticky', top: 0, zIndex: 30,
+    }}>
+      <span style={{ fontSize: 11, color: theme.muted, letterSpacing: 0.8 }}>
+        {route.name === 'problem' ? '题库 / 题目' : route.name === 'admin' ? '管理' : '控制台'}
+      </span>
+      <div style={{ flex: 1 }} />
+      <a href="/" style={{ color: theme.muted, fontSize: 12, textDecoration: 'none' }}>← 主页</a>
+    </div>
+  );
+}
+
+/** 由 ui 配置生成 CSS 变量 */
+function buildCssVars(ui: any, theme: any): string {
+  const c = ui.colors;
+  const radius = ui.glass.radius;
+  const glow = ui.glass.glow / 100;
+  const density = ui.density / 100;
+  return `
+:root{
+  --oj-radius:${radius}px;
+  --oj-glow:${glow};
+  --oj-blur:${ui.glass.blur}px;
+  --oj-accent:${c.accent};
+  --oj-accent2:${c.accent2};
+  --oj-text:${c.text};
+  --oj-muted:${c.muted};
+  --oj-border:${rgba(c.text, 0.14)};
+}
+*{box-sizing:border-box;}
+body{
+  font-family:${FONTS[ui.font] || FONTS.sans};
+  line-height:${1.62 * density};
+}
+::selection{background:${rgba(c.accent, 0.3)};color:${c.text};}
+::-webkit-scrollbar{width:9px;height:9px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:${rgba(c.accent, 0.28)};border-radius:5px;}
+::-webkit-scrollbar-thumb:hover{background:${rgba(c.accent, 0.5)};}
+`;
 }
 
 // ---------------- 顶栏 ----------------
@@ -172,7 +412,7 @@ function Router() {
     case 'contests': return <ContestList />;
     case 'contest': return <ContestView slug={route.slug} />;
     case 'admin': return <AdminPanel />;
-    case 'settings': return <Settings />;
+    case 'settings': return <AppearanceStudio />;
     default: return <ProblemList />;
   }
 }
@@ -1540,65 +1780,6 @@ function Field({ label, children, theme }: { label: string; children: React.Reac
   );
 }
 
-function Settings() {
-  const { theme, background, fx, setTheme, setBackground, setFx } = useOj();
-
-  return (
-    <div>
-      <SectionTitle title="外观" sub="切换主题配色与视差背景，设置会记住" />
-
-      <div style={panelStyle(theme)}>
-        <h3 style={{ fontSize: 14, margin: '0 0 12px', color: theme.muted }}>配色主题</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
-          {THEMES.map((t) => (
-            <button key={t.id} onClick={() => setTheme(t)} style={{
-              background: `linear-gradient(135deg, ${t.bg[0]}, ${t.bg[2]})`,
-              border: `2px solid ${theme.id === t.id ? t.accent : 'transparent'}`,
-              borderRadius: 10, padding: 12, cursor: 'pointer', font: 'inherit',
-              textAlign: 'left', position: 'relative', overflow: 'hidden',
-              boxShadow: theme.id === t.id ? `0 0 0 3px ${t.accent}44` : 'none',
-            }}>
-              <div style={{ display: 'flex', gap: 5, marginBottom: 8 }}>
-                <span style={{ width: 26, height: 16, borderRadius: 3, background: t.accent }} />
-                <span style={{ width: 26, height: 16, borderRadius: 3, background: t.accent2 }} />
-                <span style={{ width: 26, height: 16, borderRadius: 3, background: t.panel }} />
-              </div>
-              <div style={{ fontSize: 12.5, color: t.text, fontWeight: 600 }}>{t.name}</div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div style={{ ...panelStyle(theme), marginTop: 14 }}>
-        <h3 style={{ fontSize: 14, margin: '0 0 12px', color: theme.muted }}>视差背景</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 10 }}>
-          {BACKGROUNDS.map((b) => (
-            <button key={b.id} onClick={() => setBackground(b)} style={{
-              background: `linear-gradient(135deg, ${b.preview[0]}, ${b.preview[1]})`,
-              border: `2px solid ${background.id === b.id ? theme.accent : theme.border}`,
-              borderRadius: 10, padding: '22px 10px', cursor: 'pointer', font: 'inherit',
-              color: theme.text, fontSize: 12.5,
-            }}>
-              {b.name}
-            </button>
-          ))}
-        </div>
-
-        <div style={{ marginTop: 18 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 6 }}>
-            <span style={{ color: theme.muted }}>视差强度</span>
-            <span style={{ color: theme.accent }}>{Math.round(fx * 100)}%</span>
-          </div>
-          <input
-            type="range" min={0} max={100} value={Math.round(fx * 100)}
-            onChange={(e) => setFx(Number(e.target.value) / 100)}
-            style={{ width: '100%', accentColor: theme.accent }}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ---------------- 通用 UI ----------------
 function SectionTitle({ title, sub }: { title: string; sub?: string }) {

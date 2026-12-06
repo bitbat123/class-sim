@@ -1,10 +1,9 @@
-// 全局状态：主题、背景、当前用户、路由
+// 全局状态：外观配置（与全站共享）、用户、路由
 import { create } from 'zustand';
-import { DEFAULT_THEME, DEFAULT_BG, THEME_BY_ID, BG_BY_ID, type Theme, type Background } from '../themes';
-
-const LS_THEME = 'oj_theme';
-const LS_BG = 'oj_bg';
-const LS_FX = 'oj_fx';
+import {
+  loadUi, saveUi, freshUi, themeFromUi, backgroundFromUi,
+  UI_KEY, type UiConfig, type Theme, type Background,
+} from '../themes';
 
 export type Route =
   | { name: 'list' }
@@ -17,10 +16,14 @@ export type Route =
   | { name: 'settings' };
 
 interface Store {
+  /** 完整外观配置（与主页/其他游戏共享 localStorage 键） */
+  ui: UiConfig;
+  /** 由 ui 派生，供组件直接用 */
   theme: Theme;
   background: Background;
-  /** 视差强度 0..1 */
+  /** 视差强度 0..1（= ui.parallax/100） */
   fx: number;
+
   me: string;
   role: string;
   tier: string;
@@ -28,42 +31,30 @@ interface Store {
   route: Route;
   toast: string | null;
 
-  setTheme: (t: Theme) => void;
-  setBackground: (b: Background) => void;
-  setFx: (v: number) => void;
+  setUi: (patch: Partial<UiConfig>) => void;
+  setUiFull: (cfg: UiConfig) => void;
+  resetUi: () => void;
   setMe: (username: string, role: string, tier: string, isAdmin: boolean) => void;
   go: (r: Route) => void;
   say: (msg: string) => void;
 }
 
-function loadTheme(): Theme {
-  try {
-    const id = localStorage.getItem(LS_THEME);
-    if (id && THEME_BY_ID.has(id)) return THEME_BY_ID.get(id)!;
-  } catch { /* ignore */ }
-  return DEFAULT_THEME;
-}
-function loadBg(): Background {
-  try {
-    const id = localStorage.getItem(LS_BG);
-    if (id && BG_BY_ID.has(id)) return BG_BY_ID.get(id)!;
-  } catch { /* ignore */ }
-  return DEFAULT_BG;
-}
-function loadFx(): number {
-  try {
-    const v = localStorage.getItem(LS_FX);
-    if (v != null) return Math.max(0, Math.min(1, Number(v)));
-  } catch { /* ignore */ }
-  return 1;
-}
-
 let toastTimer: any = null;
 
+function derive(cfg: UiConfig) {
+  return {
+    ui: cfg,
+    theme: themeFromUi(cfg),
+    background: backgroundFromUi(cfg),
+    fx: Math.max(0, Math.min(1, (cfg.parallax ?? 50) / 100)),
+  };
+}
+
+const initial = loadUi();
+
 export const useOj = create<Store>((set, get) => ({
-  theme: loadTheme(),
-  background: loadBg(),
-  fx: loadFx(),
+  ...derive(initial),
+
   me: '',
   role: '',
   tier: '',
@@ -71,18 +62,27 @@ export const useOj = create<Store>((set, get) => ({
   route: { name: 'list' },
   toast: null,
 
-  setTheme: (t) => {
-    try { localStorage.setItem(LS_THEME, t.id); } catch { /* ignore */ }
-    set({ theme: t });
+  setUi: (patch) => {
+    const next = { ...get().ui, ...patch } as UiConfig;
+    // glass / fab 需要深合并
+    if (patch.glass) next.glass = { ...get().ui.glass, ...patch.glass };
+    if (patch.fab) next.fab = { ...get().ui.fab, ...patch.fab };
+    if (patch.colors) next.colors = { ...get().ui.colors, ...patch.colors };
+    saveUi(next);
+    set(derive(next));
   },
-  setBackground: (b) => {
-    try { localStorage.setItem(LS_BG, b.id); } catch { /* ignore */ }
-    set({ background: b });
+
+  setUiFull: (cfg) => {
+    saveUi(cfg);
+    set(derive(cfg));
   },
-  setFx: (v) => {
-    try { localStorage.setItem(LS_FX, String(v)); } catch { /* ignore */ }
-    set({ fx: v });
+
+  resetUi: () => {
+    const cfg = freshUi();
+    saveUi(cfg);
+    set(derive(cfg));
   },
+
   setMe: (username, role, tier, isAdmin) => set({ me: username, role, tier, isAdmin }),
   go: (route) => set({ route }),
   say: (msg) => {
@@ -91,3 +91,14 @@ export const useOj = create<Store>((set, get) => ({
     toastTimer = setTimeout(() => set({ toast: null }), 2600);
   },
 }));
+
+// 跨标签页 / 与其他站点同步
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== UI_KEY || !e.newValue) return;
+    try {
+      const cfg = loadUi();
+      useOj.getState().setUiFull(cfg);
+    } catch { /* ignore */ }
+  });
+}
