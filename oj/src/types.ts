@@ -1,6 +1,8 @@
 // OJ 前端类型
 
-export type Difficulty = 'easy' | 'medium' | 'hard';
+export type Difficulty =
+  | 'intro' | 'pminus' | 'popular' | 'popularplus'
+  | 'improve' | 'improveplus' | 'province';
 
 export type Verdict =
   | 'AC' | 'WA' | 'TLE' | 'MLE' | 'CE' | 'RE' | 'OLE'
@@ -10,9 +12,15 @@ export interface ProblemSummary {
   slug: string;
   title: string;
   difficulty: Difficulty;
+  difficultyLabel: string;
   tags: string[];
   visible: boolean;
   testCount: number;
+  /** 题号，如 #0001 / C0001 */
+  code: string;
+  series: 'hash' | 'c';
+  seq: number;
+  createdBy: string;
 }
 
 export interface Sample {
@@ -34,8 +42,21 @@ export interface Problem extends ProblemSummary {
   hint: string;
   timeLimit: number;
   memoryLimit: number;
-  createdBy: string;
   tests?: TestCase[];
+}
+
+/** 单个测试点的结果 */
+export interface CaseResult {
+  index: number;
+  verdict: Verdict;
+  timeMs: number;
+  memoryKb: number;
+  input?: string;
+  expected?: string;
+  stdout?: string;
+  stderr?: string;
+  compileOutput?: string;
+  message?: string;
 }
 
 export interface Submission {
@@ -47,19 +68,10 @@ export interface Submission {
   timeMs: number;
   memoryKb: number;
   detail: {
-    fail?: {
-      index: number;
-      total: number;
-      input: string;
-      expected: string;
-      stdout?: string;
-      stderr?: string;
-      compileOutput?: string;
-      message?: string;
-      verdict: Verdict;
-    };
     passed?: number;
     total?: number;
+    cases?: CaseResult[];
+    fail?: CaseResult & { total: number };
     message?: string;
   };
   createdAt: number;
@@ -99,6 +111,15 @@ export interface Language {
   ext: string;
 }
 
+/** 当前用户的 OJ 权限 */
+export interface OjPerm {
+  tier: string;
+  canHash: boolean;
+  canDelete: boolean;
+  canCreateC: boolean;
+  canEditOthersC: boolean;
+}
+
 export const VERDICT_LABEL: Record<string, string> = {
   AC: '通过',
   WA: '答案错误',
@@ -129,14 +150,34 @@ export const VERDICT_COLOR: Record<string, string> = {
   PENDING: '#60a5fa',
 };
 
+/** 7 级难度（对标洛谷） */
+export const DIFFICULTIES: { key: Difficulty; label: string }[] = [
+  { key: 'intro', label: '入门' },
+  { key: 'pminus', label: '普及-' },
+  { key: 'popular', label: '普及' },
+  { key: 'popularplus', label: '普及+/提高-' },
+  { key: 'improve', label: '提高' },
+  { key: 'improveplus', label: '提高+/省选-' },
+  { key: 'province', label: '省选' },
+];
+
 export const DIFF_LABEL: Record<Difficulty, string> = {
-  easy: '简单',
-  medium: '中等',
-  hard: '困难',
+  intro: '入门',
+  pminus: '普及-',
+  popular: '普及',
+  popularplus: '普及+/提高-',
+  improve: '提高',
+  improveplus: '提高+/省选-',
+  province: '省选',
 };
 
+/** 难度配色：从绿到红 */
 export const DIFF_COLOR: Record<Difficulty, string> = {
-  easy: '#22c55e',
-  medium: '#f59e0b',
-  hard: '#ef4444',
+  intro: '#22c55e',
+  pminus: '#4ade80',
+  popular: '#22d3ee',
+  popularplus: '#38bdf8',
+  improve: '#fbbf24',
+  improveplus: '#fb923c',
+  province: '#ef4444',
 };

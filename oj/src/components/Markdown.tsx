@@ -53,6 +53,14 @@ function sanitize(html: string): string {
   return out;
 }
 
+/** HTML 转义（用于公式等需要原样显示的文本） */
+function escapeHtml(s: string): string {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 marked.setOptions({
   gfm: true,
   breaks: true,
@@ -62,7 +70,11 @@ export default function Markdown({ text, theme, compact }: Props) {
   const html = useMemo(() => {
     if (!text) return '';
     try {
-      const raw = marked.parse(text, { async: false }) as string;
+      // 先把数学公式包成 span，避免被 Markdown 当普通文本处理
+      const prepped = text
+        .replace(/\$\$([\s\S]+?)\$\$/g, (_m, body) => `\n<span class="math-block">${escapeHtml(String(body).trim())}</span>\n`)
+        .replace(/\$([^$\n]+?)\$/g, (_m, body) => `<span class="math-inline">${escapeHtml(String(body).trim())}</span>`);
+      const raw = marked.parse(prepped, { async: false }) as string;
       return sanitize(raw);
     } catch {
       // 解析失败就按纯文本显示
@@ -151,6 +163,22 @@ function markdownCss(theme: Theme, compact?: boolean): string {
   margin: ${compact ? '12px 0' : '18px 0'};
 }
 .md-body a { color: ${theme.accent2}; text-decoration: underline; }
+/* 数学公式：衬线字体（Times / Cambria Math 风格），区别于界面默认无衬线体 */
+.md-body .math-inline,
+.md-body .math-block,
+.md-body .katex,
+.md-body mjx-container,
+.md-body math {
+  font-family: 'Cambria Math', 'Latin Modern Math', 'STIX Two Math', 'Times New Roman', Georgia, serif !important;
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+.md-body .math-block {
+  display: block;
+  text-align: center;
+  margin: 14px 0;
+  font-size: 1.12em;
+}
 .md-body a:hover { color: ${theme.accent}; }
 `;
 }

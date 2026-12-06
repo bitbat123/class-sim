@@ -7,7 +7,9 @@ import { useOj } from './store/ojStore';
 import { callOj, login, restoreSession, getToken, clearToken, getUser } from './cloud';
 import { SEED_PROBLEMS } from './seedProblems';
 import {
-  DIFF_COLOR, DIFF_LABEL, VERDICT_COLOR, VERDICT_LABEL,
+  DIFF_COLOR, DIFF_LABEL, DIFFICULTIES, VERDICT_COLOR, VERDICT_LABEL,
+  type CaseResult,
+  type OjPerm,
   type Comment, type Contest, type Difficulty, type Language, type Problem,
   type ProblemSummary, type Solution, type Submission, type Verdict,
 } from './types';
@@ -27,6 +29,7 @@ export default function App() {
   const [booting, setBooting] = useState(true);
 
   // 恢复会话
+
   useEffect(() => {
     (async () => {
       const cached = getUser();
@@ -170,7 +173,7 @@ function Router() {
 
 // ---------------- 题库列表 ----------------
 function ProblemList() {
-  const { theme, go } = useOj();
+  const { theme, go, isAdmin } = useOj();
   const [list, setList] = useState<ProblemSummary[]>([]);
   const [langs, setLangs] = useState<Language[]>([]);
   const [ping, setPing] = useState<any>(null);
@@ -257,16 +260,22 @@ function ProblemList() {
           placeholder="搜索题目…"
           style={inputStyle(theme, 260)}
         />
-        {(['all', 'easy', 'medium', 'hard'] as const).map((d) => (
-          <button key={d} onClick={() => setDiff(d)} style={{
-            background: diff === d ? `${theme.accent}22` : 'transparent',
-            border: `1px solid ${diff === d ? theme.accent : theme.border}`,
-            color: diff === d ? theme.accent : theme.muted,
-            padding: '7px 16px', borderRadius: 8, fontSize: 13, cursor: 'pointer', font: 'inherit',
-          }}>{d === 'all' ? '全部' : DIFF_LABEL[d]}</button>
-        ))}
+        {([{ key: 'all' as const, label: '全部' }, ...DIFFICULTIES] as { key: 'all' | Difficulty; label: string }[]).map((d) => {
+          const on = diff === d.key;
+          const c = d.key === 'all' ? theme.accent : DIFF_COLOR[d.key as Difficulty];
+          return (
+            <button key={d.key} onClick={() => setDiff(d.key)} style={{
+              background: on ? `${c}22` : 'transparent',
+              border: `1px solid ${on ? c : theme.border}`,
+              color: on ? c : theme.muted,
+              padding: '6px 13px', borderRadius: 8, fontSize: 12.5,
+              cursor: 'pointer', font: 'inherit', whiteSpace: 'nowrap',
+              fontWeight: on ? 600 : 400,
+            }}>{d.label}</button>
+          );
+        })}
         <div style={{ flex: 1 }} />
-        {useOj.getState().isAdmin && (
+        {isAdmin && (
           <button onClick={seed} disabled={seeding} style={btnPrimary(theme)}>
             {seeding ? '导入中…' : `导入内置 ${SEED_PROBLEMS.length} 道题`}
           </button>
@@ -314,6 +323,12 @@ function ProblemList() {
               }}>
                 {ok ? '✓' : String(i + 1).padStart(2, '0')}
               </span>
+              {/* 题号：AC 后仍然显示 */}
+              <span style={{
+                fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums',
+                color: p.series === 'c' ? theme.accent2 : theme.accent,
+                minWidth: 56, letterSpacing: 0.3,
+              }}>{p.code || '—'}</span>
               <span style={{ fontSize: 14.5, fontWeight: 600, flex: 1 }}>{p.title}</span>
               {p.tags.length > 0 && (
                 <span style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
@@ -330,8 +345,8 @@ function ProblemList() {
                 fontSize: 11, padding: '2px 10px', borderRadius: 999,
                 color: DIFF_COLOR[p.difficulty], background: `${DIFF_COLOR[p.difficulty]}1e`,
                 border: `1px solid ${DIFF_COLOR[p.difficulty]}55`,
-                minWidth: 40, textAlign: 'center',
-              }}>{DIFF_LABEL[p.difficulty]}</span>
+                minWidth: 40, textAlign: 'center', whiteSpace: 'nowrap',
+              }}>{p.difficultyLabel || DIFF_LABEL[p.difficulty]}</span>
               <span style={{
                 fontSize: 11, color: theme.muted, minWidth: 66,
                 textAlign: 'right', fontVariantNumeric: 'tabular-nums',
@@ -427,12 +442,13 @@ function ProblemView({ slug }: { slug: string }) {
       }}>← 返回题库</button>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 15, fontWeight: 700, color: theme.accent, letterSpacing: 0.4 }}>{problem.code || ''}</span>
         <h1 style={{ margin: 0, fontSize: 22 }}>{problem.title}</h1>
         <span style={{
           fontSize: 12, padding: '3px 11px', borderRadius: 999,
           color: DIFF_COLOR[problem.difficulty], background: `${DIFF_COLOR[problem.difficulty]}1e`,
           border: `1px solid ${DIFF_COLOR[problem.difficulty]}55`,
-        }}>{DIFF_LABEL[problem.difficulty]}</span>
+        }}>{problem.difficultyLabel || DIFF_LABEL[problem.difficulty]}</span>
         <span style={{ fontSize: 12, color: theme.muted }}>
           时限 {problem.timeLimit} ms · 内存 {(problem.memoryLimit / 1024).toFixed(0)} MB
         </span>
@@ -606,91 +622,109 @@ function ProblemView({ slug }: { slug: string }) {
 }
 
 function ResultPanel({ sub, theme }: { sub: Submission; theme: any }) {
-  const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState<number | null>(null);
   const color = VERDICT_COLOR[sub.verdict] || '#94a3b8';
-  const f = sub.detail.fail;
-  const cases = (sub.detail as any).cases as
-    | { index: number; verdict: string; timeMs: number; memoryKb: number }[]
-    | undefined;
+  const cases = (sub.detail.cases || []) as CaseResult[];
+  const failed = cases.filter((c) => c.verdict !== 'AC');
+  const passed = cases.length - failed.length;
+
+  // 默认展开第一个失败的测试点
+  useEffect(() => {
+    if (failed.length > 0) setExpanded(failed[0].index);
+    else setExpanded(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sub.id]);
+
   return (
     <div style={{ ...panelStyle(theme), borderColor: `${color}66` }}>
+      {/* 头部：结论 + 时间 + 通过数 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
         <span style={{ fontSize: 17, fontWeight: 700, color }}>{VERDICT_LABEL[sub.verdict] || sub.verdict}</span>
-        <span style={{ fontSize: 12, color: theme.muted }}>
+        <span style={{ fontSize: 12, color: theme.muted, fontVariantNumeric: 'tabular-nums' }}>
           {sub.timeMs} ms · {(sub.memoryKb / 1024).toFixed(1)} MB
         </span>
         <div style={{ flex: 1 }} />
-        {sub.detail.passed != null && sub.detail.total != null && (
+        {cases.length > 0 && (
           <span style={{ fontSize: 13, color: theme.muted, fontVariantNumeric: 'tabular-nums' }}>
-            <b style={{ color, fontSize: 16 }}>{sub.detail.passed}</b>
-            <span style={{ opacity: 0.6 }}> / {sub.detail.total}</span>
+            <b style={{ color, fontSize: 17 }}>{passed}</b>
+            <span style={{ opacity: 0.55 }}> / {cases.length}</span>
           </span>
         )}
       </div>
 
-      {/* 测试点格子 */}
-      {cases && cases.length > 0 && (
+      {sub.detail.message && !cases.length && (
+        <div style={{ fontSize: 12.5, color: theme.muted }}>{sub.detail.message}</div>
+      )}
+
+      {/* 测试点格子（可点击展开） */}
+      {cases.length > 0 && (
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(78px, 1fr))',
-          gap: 6, marginBottom: 12,
+          gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))',
+          gap: 6, marginBottom: 10,
         }}>
           {cases.map((c) => {
             const cc = VERDICT_COLOR[c.verdict] || '#64748b';
+            const on = expanded === c.index;
             return (
-              <div
+              <button
                 key={c.index}
+                onClick={() => setExpanded(on ? null : c.index)}
                 title={`${VERDICT_LABEL[c.verdict] || c.verdict} · ${c.timeMs}ms · ${(c.memoryKb / 1024).toFixed(1)}MB`}
                 style={{
-                  background: `${cc}1a`,
-                  border: `1px solid ${cc}55`,
-                  borderRadius: 6,
-                  padding: '6px 8px',
-                  fontSize: 10.5,
+                  background: on ? `${cc}33` : `${cc}15`,
+                  border: `1px solid ${on ? cc : `${cc}55`}`,
+                  borderRadius: 6, padding: '6px 8px', fontSize: 10.5,
+                  cursor: 'pointer', font: 'inherit', textAlign: 'left',
+                  outline: 'none', transition: 'all .12s',
                 }}
               >
-                <div style={{ color: theme.muted, marginBottom: 2 }}>
+                <div style={{ color: theme.muted, marginBottom: 2, fontSize: 9.5 }}>
                   #{String(c.index).padStart(2, '0')}
                 </div>
-                <div style={{ color: cc, fontWeight: 700, marginBottom: 2 }}>
+                <div style={{ color: cc, fontWeight: 700, marginBottom: 2, fontSize: 10.5 }}>
                   {VERDICT_LABEL[c.verdict] || c.verdict}
                 </div>
-                <div style={{ color: theme.muted, fontSize: 9.5, fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ color: theme.muted, fontSize: 9, fontVariantNumeric: 'tabular-nums' }}>
                   {c.timeMs}ms · {(c.memoryKb / 1024).toFixed(1)}MB
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
       )}
 
-      {sub.detail.message && (
-        <div style={{ fontSize: 12.5, color: theme.muted, marginBottom: f ? 10 : 0 }}>
-          {sub.detail.message}
-        </div>
-      )}
-
-      {f && (
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-            <span style={{ fontSize: 12.5, color: theme.muted }}>
-              第 {f.index} / {f.total} 个测试点出错
-            </span>
-            <button onClick={() => setOpen((o) => !o)} style={miniBtn(theme)}>
-              {open ? '收起详情' : '展开详情'}
-            </button>
-          </div>
-          {open && (
-            <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {f.input && <KV k="输入" v={f.input} theme={theme} />}
-              {f.expected && <KV k="期望输出" v={f.expected} theme={theme} />}
-              {f.stdout && <KV k="你的输出" v={f.stdout} theme={theme} />}
-              {f.stderr && <KV k="错误输出" v={f.stderr} theme={theme} />}
-              {f.compileOutput && <KV k="编译信息" v={f.compileOutput} theme={theme} />}
+      {/* 展开的测试点详情 */}
+      {expanded != null && (() => {
+        const c = cases.find((x) => x.index === expanded);
+        if (!c) return null;
+        const cc = VERDICT_COLOR[c.verdict] || '#64748b';
+        return (
+          <div style={{
+            border: `1px solid ${cc}44`, borderRadius: 9, padding: 12,
+            background: `${cc}0a`, display: 'flex', flexDirection: 'column', gap: 8,
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: cc }}>
+                测试点 #{String(c.index).padStart(2, '0')} · {VERDICT_LABEL[c.verdict] || c.verdict}
+              </span>
+              <span style={{ fontSize: 11, color: theme.muted, fontVariantNumeric: 'tabular-nums' }}>
+                {c.timeMs} ms · {(c.memoryKb / 1024).toFixed(1)} MB
+              </span>
+              <div style={{ flex: 1 }} />
+              <button onClick={() => setExpanded(null)} style={miniBtn(theme)}>收起</button>
             </div>
-          )}
-        </div>
-      )}
+            {c.message && (
+              <div style={{ fontSize: 11.5, color: theme.muted }}>{c.message}</div>
+            )}
+            {c.input && <KV k="输入" v={c.input} theme={theme} />}
+            {c.expected && <KV k="期望输出" v={c.expected} theme={theme} />}
+            {c.stdout && <KV k="你的输出" v={c.stdout} theme={theme} />}
+            {c.stderr && <KV k="错误输出" v={c.stderr} theme={theme} />}
+            {c.compileOutput && <KV k="编译信息" v={c.compileOutput} theme={theme} />}
+          </div>
+        );
+      })()}
     </div>
   );
 }
@@ -933,78 +967,365 @@ function ContestView({ slug }: { slug: string }) {
 }
 
 // ---------------- 管理面板 ----------------
+/** 题目编辑 / 管理面板 */
 function AdminPanel() {
-  const { theme, isAdmin } = useOj();
+  const { theme } = useOj();
   const [list, setList] = useState<ProblemSummary[]>([]);
-  const [editing, setEditing] = useState<any>(null);
-  const [json, setJson] = useState('');
+  const [perm, setPerm] = useState<OjPerm | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const load = () => callOj('ojProblems', {}).then((r) => { if (r.ok) setList(r.list || []); });
+  // 编辑表单
+  const [form, setForm] = useState<any>(null);
+  const [saving, setSaving] = useState(false);
+
+  // 自动生成
+  const [genRef, setGenRef] = useState('');
+  const [genLang, setGenLang] = useState('cpp');
+  const [genSpec, setGenSpec] = useState({
+    gen: 'ints', nMin: 1, nMax: 10, vMin: -1000, vMax: 1000,
+  });
+  const [genCount, setGenCount] = useState(10);
+  const [generating, setGenerating] = useState(false);
+  const [genResult, setGenResult] = useState<any>(null);
+
+  const load = async () => {
+    setLoading(true);
+    const r = await callOj('ojProblems', {});
+    if (r.ok) {
+      setList(r.list || []);
+      setPerm(r.perm || null);
+    }
+    setLoading(false);
+  };
   useEffect(() => { load(); }, []);
 
-  const edit = async (slug: string) => {
+  const say2 = (type: 'ok' | 'err', text: string) => {
+    setMsg({ type, text });
+    setTimeout(() => setMsg(null), 4000);
+  };
+
+  const openEdit = async (slug: string) => {
     const r = await callOj('ojProblem', { slug });
-    if (r.ok) {
-      setEditing(r.problem);
-      setJson(JSON.stringify(r.problem, null, 2));
-    }
+    if (!r.ok) { say2('err', r.message || '加载失败'); return; }
+    setForm({ ...r.problem, testsText: JSON.stringify(r.problem.tests || [], null, 1) });
+    setGenRef('');
+    setGenResult(null);
+  };
+
+  const openNew = () => {
+    setForm({
+      slug: '', title: '', difficulty: 'intro',
+      statement: '', inputFormat: '', outputFormat: '',
+      hint: '', tags: [], samples: [], timeLimit: 1000, memoryLimit: 131072,
+      visible: true, tests: [], testsText: '[]',
+    });
+    setGenRef('');
+    setGenResult(null);
   };
 
   const save = async () => {
-    let p;
-    try { p = JSON.parse(json); } catch { useOj.getState().say('JSON 格式错误'); return; }
-    const r = await callOj('ojProblemSave', { problem: p });
-    if (r.ok) { useOj.getState().say(r.created ? '已创建' : '已保存'); load(); }
-    else useOj.getState().say(r.message || '保存失败');
+    if (!form) return;
+    setSaving(true);
+    let tests;
+    try { tests = JSON.parse(form.testsText || '[]'); }
+    catch { setSaving(false); say2('err', '测试点 JSON 格式错误'); return; }
+    const payload = {
+      slug: form.slug || undefined,
+      title: form.title,
+      difficulty: form.difficulty,
+      statement: form.statement,
+      inputFormat: form.inputFormat,
+      outputFormat: form.outputFormat,
+      hint: form.hint,
+      tags: form.tags,
+      samples: form.samples,
+      tests,
+      timeLimit: Number(form.timeLimit) || 1000,
+      memoryLimit: Number(form.memoryLimit) || 131072,
+      visible: form.visible !== false,
+    };
+    const r = await callOj('ojProblemSave', { problem: payload });
+    setSaving(false);
+    if (r.ok) {
+      say2('ok', r.code ? `已保存（${r.code}）` : '已保存');
+      load();
+      if (r.slug) openEdit(r.slug);
+    } else {
+      say2('err', r.message || '保存失败');
+    }
   };
 
-  const remove = async (slug: string) => {
-    if (!confirm(`确定删除题目「${slug}」？`)) return;
+  const del = async (slug: string, code: string) => {
+    if (!confirm(`确定删除题目 ${code}？\n\n删除后无法恢复，相关提交记录会保留。`)) return;
     const r = await callOj('ojProblemDelete', { slug });
-    if (r.ok) { load(); useOj.getState().say('已删除'); }
+    if (r.ok) { say2('ok', '已删除'); setForm(null); load(); }
+    else say2('err', r.message || '删除失败');
   };
 
-  if (!isAdmin) return <Empty theme={theme} text="需要管理员权限" />;
+  const doGenerate = async () => {
+    if (!genRef.trim()) { say2('err', '请填写参考解法代码'); return; }
+    setGenerating(true);
+    setGenResult(null);
+    const r = await callOj('ojGenerateTests', {
+      reference: genRef,
+      language: genLang,
+      spec: genSpec,
+      count: genCount,
+      timeLimit: Number(form?.timeLimit) || 1000,
+    });
+    setGenerating(false);
+    setGenResult(r);
+    if (r.ok) {
+      // 自动填进表单
+      const existing = (() => { try { return JSON.parse(form?.testsText || '[]'); } catch { return []; } })();
+      const merged = [...existing, ...r.tests];
+      setForm((f: any) => f ? { ...f, testsText: JSON.stringify(merged, null, 1) } : f);
+      say2('ok', r.message || '已生成');
+    } else {
+      say2('err', r.message || '生成失败');
+    }
+  };
+
+  if (loading) return <Empty theme={theme} text="加载中…" />;
+
+  const canCreate = perm && (perm.canHash || perm.canCreateC);
 
   return (
     <div>
-      <SectionTitle title="题目管理" sub={`共 ${list.length} 道`} />
-      <div style={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: 16 }}>
+      <SectionTitle
+        title="题目管理"
+        sub={perm ? (perm.canHash
+          ? `你可以创建 # 系列题目和删除题目（${perm.canDelete ? '可删除' : '不可删除'}）`
+          : '你可以创建 C 系列题目，只能编辑自己的') : ''}
+      />
+
+      {msg && (
+        <div style={{
+          padding: '9px 14px', borderRadius: 9, marginBottom: 12, fontSize: 12.5,
+          background: msg.type === 'ok' ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+          border: `1px solid ${msg.type === 'ok' ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)'}`,
+          color: msg.type === 'ok' ? '#86efac' : '#fca5a5',
+        }}>{msg.text}</div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 14, alignItems: 'start' }}>
+        {/* 左：题目列表 */}
         <div style={panelStyle(theme)}>
-          {list.map((p) => (
-            <div key={p.slug} style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              padding: '8px 0', borderBottom: `1px solid ${theme.border}`, fontSize: 13,
-            }}>
-              <span style={{ flex: 1, cursor: 'pointer' }} onClick={() => edit(p.slug)}>{p.title}</span>
-              <button onClick={() => remove(p.slug)} style={miniBtn(theme)}>删</button>
-            </div>
-          ))}
-        </div>
-        <div style={panelStyle(theme)}>
-          {!editing ? (
-            <div style={{ color: theme.muted, fontSize: 13 }}>点左边题目开始编辑，或直接粘贴新题目的 JSON</div>
-          ) : null}
-          <textarea
-            value={json}
-            onChange={(e) => setJson(e.target.value)}
-            placeholder='{"slug":"new-problem","title":"新题","difficulty":"easy",...}'
-            style={{
-              ...inputStyle(theme, '100%'), height: 460, resize: 'vertical',
-              fontFamily: "'JetBrains Mono', Consolas, monospace", fontSize: 12, lineHeight: 1.6,
-            }}
-          />
-          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <button onClick={save} style={btnPrimary(theme)}>保存</button>
-            <button onClick={() => { setEditing(null); setJson(''); }} style={btnGhost(theme)}>清空</button>
+          {canCreate && (
+            <button onClick={openNew} style={{ ...btnPrimary(theme), width: '100%', marginBottom: 10 }}>
+              + 新建题目
+            </button>
+          )}
+          <div style={{ maxHeight: 560, overflowY: 'auto' }}>
+            {list.map((p) => (
+              <div key={p.slug} style={{
+                display: 'flex', alignItems: 'center', gap: 8,
+                padding: '7px 0', borderBottom: `1px solid ${theme.border}`, fontSize: 12.5,
+              }}>
+                <span style={{
+                  color: p.series === 'c' ? theme.accent2 : theme.accent,
+                  fontWeight: 700, fontVariantNumeric: 'tabular-nums', minWidth: 52,
+                }}>{p.code || '—'}</span>
+                <span style={{ flex: 1, cursor: 'pointer' }} onClick={() => openEdit(p.slug)}>{p.title}</span>
+                <span style={{ fontSize: 10, color: theme.muted }}>{p.testCount}点</span>
+                {perm?.canDelete && (
+                  <button onClick={() => del(p.slug, p.code)} style={miniBtn(theme)}>删</button>
+                )}
+              </div>
+            ))}
           </div>
         </div>
+
+        {/* 右：编辑表单 */}
+        {!form ? (
+          <Empty theme={theme} text={canCreate ? '点「新建题目」或左侧题目开始编辑' : '你没有创建或编辑题目的权限'} />
+        ) : (
+          <div style={panelStyle(theme)}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+              <h3 style={{ margin: 0, fontSize: 15 }}>
+                {form.slug ? `编辑 ${form.code || ''}` : '新建题目'}
+              </h3>
+              {!form.slug && (
+                <span style={{ fontSize: 11.5, color: theme.muted }}>
+                  题号会自动分配（{perm?.canHash ? '#' : 'C'} 系列顺序递增）
+                </span>
+              )}
+              <div style={{ flex: 1 }} />
+              <button onClick={() => setForm(null)} style={miniBtn(theme)}>关闭</button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <Field label="标题" theme={theme}>
+                <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  placeholder="如：A + B Problem" style={inputStyle(theme, '100%')} />
+              </Field>
+              <Field label="难度" theme={theme}>
+                <select value={form.difficulty} onChange={(e) => setForm({ ...form, difficulty: e.target.value })}
+                  style={inputStyle(theme, '100%')}>
+                  {DIFFICULTIES.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
+                </select>
+              </Field>
+              <Field label="时限（毫秒）" theme={theme}>
+                <input type="number" value={form.timeLimit}
+                  onChange={(e) => setForm({ ...form, timeLimit: e.target.value })}
+                  style={inputStyle(theme, '100%')} />
+              </Field>
+              <Field label="内存（KB）" theme={theme}>
+                <input type="number" value={form.memoryLimit}
+                  onChange={(e) => setForm({ ...form, memoryLimit: e.target.value })}
+                  style={inputStyle(theme, '100%')} />
+              </Field>
+            </div>
+
+            <Field label="题目描述（支持 Markdown）" theme={theme}>
+              <textarea value={form.statement}
+                onChange={(e) => setForm({ ...form, statement: e.target.value })}
+                style={{ ...inputStyle(theme, '100%'), height: 100, resize: 'vertical', fontFamily: 'inherit' }} />
+            </Field>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <Field label="输入格式" theme={theme}>
+                <textarea value={form.inputFormat}
+                  onChange={(e) => setForm({ ...form, inputFormat: e.target.value })}
+                  style={{ ...inputStyle(theme, '100%'), height: 60, resize: 'vertical', fontFamily: 'inherit' }} />
+              </Field>
+              <Field label="输出格式" theme={theme}>
+                <textarea value={form.outputFormat}
+                  onChange={(e) => setForm({ ...form, outputFormat: e.target.value })}
+                  style={{ ...inputStyle(theme, '100%'), height: 60, resize: 'vertical', fontFamily: 'inherit' }} />
+              </Field>
+            </div>
+            <Field label="提示" theme={theme}>
+              <textarea value={form.hint}
+                onChange={(e) => setForm({ ...form, hint: e.target.value })}
+                style={{ ...inputStyle(theme, '100%'), height: 50, resize: 'vertical', fontFamily: 'inherit' }} />
+            </Field>
+
+            {/* 测试点 */}
+            <Field label={`测试点（JSON，当前 ${(() => { try { return JSON.parse(form.testsText || '[]').length; } catch { return 0; } })()} 个）`} theme={theme}>
+              <textarea value={form.testsText}
+                onChange={(e) => setForm({ ...form, testsText: e.target.value })}
+                style={{
+                  ...inputStyle(theme, '100%'), height: 140, resize: 'vertical',
+                  fontFamily: "'JetBrains Mono', Consolas, monospace", fontSize: 11.5,
+                }} />
+            </Field>
+
+            {/* 自动生成测试点 */}
+            <div style={{
+              border: `1px dashed ${theme.accent}55`, borderRadius: 10,
+              padding: 12, marginTop: 6, background: `${theme.accent}06`,
+            }}>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: theme.accent, marginBottom: 8 }}>
+                ⚡ 自动生成测试点
+              </div>
+              <div style={{ fontSize: 11.5, color: theme.muted, marginBottom: 8, lineHeight: 1.7 }}>
+                填一份<strong>参考解法</strong>（保证正确的代码），选好数据范围，系统会随机造数据、
+                跑参考解法拿标准输出。若参考解法 <code>return 1</code> 或崩溃，该数据视为不合法并自动重造。
+              </div>
+              <Field label="参考解法代码" theme={theme}>
+                <textarea value={genRef} onChange={(e) => setGenRef(e.target.value)}
+                  placeholder="把能 AC 的代码粘贴到这里"
+                  style={{
+                    ...inputStyle(theme, '100%'), height: 110, resize: 'vertical',
+                    fontFamily: "'JetBrains Mono', Consolas, monospace", fontSize: 11.5,
+                  }} />
+              </Field>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginTop: 8 }}>
+                <Field label="语言" theme={theme}>
+                  <select value={genLang} onChange={(e) => setGenLang(e.target.value)} style={inputStyle(theme, '100%')}>
+                    <option value="cpp">C++</option>
+                    <option value="c">C</option>
+                    <option value="python">Python</option>
+                    <option value="java">Java</option>
+                  </select>
+                </Field>
+                <Field label="数据类型" theme={theme}>
+                  <select value={genSpec.gen}
+                    onChange={(e) => setGenSpec({ ...genSpec, gen: e.target.value })}
+                    style={inputStyle(theme, '100%')}>
+                    <option value="ints">一行若干整数</option>
+                    <option value="array">n + 数组</option>
+                    <option value="lines">多行（首行 n）</option>
+                    <option value="matrix">n×m 矩阵</option>
+                    <option value="string">小写字母串</option>
+                  </select>
+                </Field>
+                <Field label="数量" theme={theme}>
+                  <input type="number" value={genCount}
+                    onChange={(e) => setGenCount(Number(e.target.value))}
+                    style={inputStyle(theme, '100%')} />
+                </Field>
+                <Field label="n 范围" theme={theme}>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <input type="number" value={genSpec.nMin}
+                      onChange={(e) => setGenSpec({ ...genSpec, nMin: Number(e.target.value) })}
+                      style={{ ...inputStyle(theme, '100%'), minWidth: 0 }} />
+                    <input type="number" value={genSpec.nMax}
+                      onChange={(e) => setGenSpec({ ...genSpec, nMax: Number(e.target.value) })}
+                      style={{ ...inputStyle(theme, '100%'), minWidth: 0 }} />
+                  </div>
+                </Field>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+                <Field label="数值下界" theme={theme}>
+                  <input type="number" value={genSpec.vMin}
+                    onChange={(e) => setGenSpec({ ...genSpec, vMin: Number(e.target.value) })}
+                    style={inputStyle(theme, '100%')} />
+                </Field>
+                <Field label="数值上界" theme={theme}>
+                  <input type="number" value={genSpec.vMax}
+                    onChange={(e) => setGenSpec({ ...genSpec, vMax: Number(e.target.value) })}
+                    style={inputStyle(theme, '100%')} />
+                </Field>
+              </div>
+              <button onClick={doGenerate} disabled={generating}
+                style={{ ...btnPrimary(theme), marginTop: 10 }}>
+                {generating ? '生成中…（约 10-30 秒）' : '⚡ 生成并追加'}
+              </button>
+
+              {genResult && (
+                <div style={{
+                  marginTop: 10, fontSize: 11.5,
+                  color: genResult.ok ? '#86efac' : '#fca5a5',
+                }}>
+                  {genResult.message}
+                  {genResult.stats && genResult.stats.rejected && genResult.stats.rejected.length > 0 && (
+                    <div style={{ marginTop: 6, color: theme.muted }}>
+                      被拒样本：{genResult.stats.rejected.map((x: any, i: number) => (
+                        <div key={i} style={{ marginLeft: 10 }}>· {x.reason}（输入 {String(x.input).trim().slice(0, 30)}）</div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+              <button onClick={save} disabled={saving} style={btnPrimary(theme)}>
+                {saving ? '保存中…' : '保存'}
+              </button>
+              {form.slug && perm?.canDelete && (
+                <button onClick={() => del(form.slug, form.code)} style={btnGhost(theme)}>删除</button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-// ---------------- 外观设置 ----------------
+/** 表单小字段 */
+function Field({ label, children, theme }: { label: string; children: React.ReactNode; theme: any }) {
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>{label}</div>
+      {children}
+    </div>
+  );
+}
+
 function Settings() {
   const { theme, background, fx, setTheme, setBackground, setFx } = useOj();
 
