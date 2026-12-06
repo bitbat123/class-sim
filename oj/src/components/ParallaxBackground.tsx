@@ -14,6 +14,7 @@ interface Star { x: number; y: number; r: number; a: number; tw: number }
 
 export default function ParallaxBackground({ theme, background, ui, intensity = 0.5 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wallRef = useRef<HTMLDivElement>(null);
   const mouseRef = useRef({ x: 0, y: 0 });
   const smoothRef = useRef({ x: 0, y: 0 });
   const rafRef = useRef(0);
@@ -78,12 +79,23 @@ export default function ParallaxBackground({ theme, background, ui, intensity = 
     let last = performance.now();
     const loop = (t: number) => {
       rafRef.current = requestAnimationFrame(loop);
+
+      // 页面不可见时跳过绘制，避免后台持续重绘
+      if (document.hidden) return;
+
       const dt = Math.min(0.05, (t - last) / 1000);
       last = t;
 
       const sm = smoothRef.current;
       sm.x += (mouseRef.current.x - sm.x) * Math.min(1, dt * 5);
       sm.y += (mouseRef.current.y - sm.y) * Math.min(1, dt * 5);
+
+      // 壁纸视差：直接写 DOM，不经过 React 渲染
+      if (wallRef.current) {
+        const amp = intRef.current * 12;
+        wallRef.current.style.transform =
+          `translate3d(${(-sm.x * amp).toFixed(2)}px, ${(-sm.y * amp).toFixed(2)}px, 0) scale(1.06)`;
+      }
 
       render(
         ctx, themeRef.current, bgRef.current, uiRef.current,
@@ -107,9 +119,11 @@ export default function ParallaxBackground({ theme, background, ui, intensity = 
 
   return (
     <>
-      {/* 真实壁纸层 */}
+      {/* 真实壁纸层：视差位移走 CSS 变量，由 canvas 循环统一写入，
+          不走 React 渲染，避免每次重渲染都跳变导致闪烁 */}
       {hasWallpaper && (
         <div
+          ref={wallRef}
           style={{
             position: 'fixed',
             inset: '-8%',
@@ -119,8 +133,8 @@ export default function ParallaxBackground({ theme, background, ui, intensity = 
             backgroundSize: 'cover',
             backgroundPosition: 'center',
             filter: blur > 0 ? `blur(${blur}px) saturate(1.05)` : 'none',
-            transform: `translate3d(${smoothRef.current.x * -10 * intensity}px, ${smoothRef.current.y * -10 * intensity}px, 0) scale(1.06)`,
-            transition: 'transform .1s linear',
+            willChange: 'transform',
+            transform: 'translate3d(0,0,0) scale(1.06)',
           }}
         />
       )}
@@ -135,15 +149,15 @@ export default function ParallaxBackground({ theme, background, ui, intensity = 
         />
       )}
 
-      {/* 程序化场景 */}
+      {/* 程序化场景：不再用 mix-blend-mode（会强制全屏重合成导致闪烁） */}
       <canvas
         ref={canvasRef}
         style={{
           position: 'fixed', inset: 0, width: '100%', height: '100%',
-          zIndex: hasWallpaper ? 0 : 0,
+          zIndex: 0,
           pointerEvents: 'none',
           opacity: hasWallpaper ? 0.55 : 1,
-          mixBlendMode: hasWallpaper ? 'screen' : 'normal',
+          willChange: 'opacity',
         }}
       />
 
@@ -154,7 +168,6 @@ export default function ParallaxBackground({ theme, background, ui, intensity = 
             position: 'fixed', inset: 0, zIndex: 1, pointerEvents: 'none',
             background: 'repeating-linear-gradient(0deg,rgba(0,0,0,0.16) 0 1px,transparent 1px 3px)',
             opacity: 0.5,
-            mixBlendMode: 'multiply',
           }}
         />
       )}

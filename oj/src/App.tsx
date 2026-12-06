@@ -59,7 +59,8 @@ export default function App() {
         minHeight: '100vh',
         color: theme.text,
         fontFamily: FONTS[ui.font] || FONTS.sans,
-        zoom: Math.max(0.85, Math.min(1.15, (ui.scale || 100) / 100)),
+        // 注意：不用 zoom（会与 backdrop-filter / canvas 叠加导致闪烁），
+        // 改用 font-size 基准缩放，由 CSS 变量统一控制密度。
       }}
     >
       {/* 实时 CSS 变量 + 自定义 CSS */}
@@ -290,12 +291,15 @@ function buildCssVars(ui: any, theme: any): string {
   const c = ui.colors;
   const radius = ui.glass.radius;
   const glow = ui.glass.glow / 100;
+  // 毛玻璃只在模糊值 > 0 时启用；未启用时完全不加 backdrop-filter，避免闪烁
+  const panelFilter = ui.glass.blur > 0 ? `blur(${ui.glass.blur}px) saturate(1.12)` : 'none';
   const density = ui.density / 100;
   return `
 :root{
   --oj-radius:${radius}px;
   --oj-glow:${glow};
   --oj-blur:${ui.glass.blur}px;
+  --oj-panel-filter:${panelFilter};
   --oj-accent:${c.accent};
   --oj-accent2:${c.accent2};
   --oj-text:${c.text};
@@ -1926,10 +1930,13 @@ function panelStyle(theme: any): React.CSSProperties {
   return {
     background: theme.panel,
     border: `1px solid ${theme.border}`,
-    borderRadius: 14,
+    borderRadius: 'var(--oj-radius, 14px)',
     padding: 18,
-    backdropFilter: 'blur(18px) saturate(1.15)',
-    WebkitBackdropFilter: 'blur(18px) saturate(1.15)',
+    // 毛玻璃由 CSS 变量控制，未开启时完全不加 backdrop-filter，
+    // 避免多层 backdrop-filter 叠加导致的全屏持续重合成（闪烁）
+    backdropFilter: 'var(--oj-panel-filter, none)',
+    WebkitBackdropFilter: 'var(--oj-panel-filter, none)',
+    contain: 'paint',
     boxShadow: '0 4px 24px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.04)',
   };
 }
