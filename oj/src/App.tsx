@@ -5,7 +5,6 @@ import Markdown from './components/Markdown';
 import AuthBar from './components/AuthBar';
 import { useOj } from './store/ojStore';
 import { callOj, login, restoreSession, getToken, clearToken, getUser } from './cloud';
-import { SEED_PROBLEMS } from './seedProblems';
 import {
   DIFF_COLOR, DIFF_LABEL, DIFFICULTIES, VERDICT_COLOR, VERDICT_LABEL,
   type CaseResult,
@@ -191,7 +190,6 @@ function ProblemList() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'solved' | 'unsolved'>('all');
   const [diffOpen, setDiffOpen] = useState(false);
   const [tagOpen, setTagOpen] = useState(false);
-  const [seeding, setSeeding] = useState(false);
   const [solved, setSolved] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
@@ -240,18 +238,6 @@ function ProblemList() {
       return true;
     });
   }, [list, q, diff, tagFilter, statusFilter, solved]);
-
-  const seed = async () => {
-    setSeeding(true);
-    let n = 0;
-    for (const p of SEED_PROBLEMS) {
-      const r = await callOj('ojProblemSave', { problem: p });
-      if (r.ok) n++;
-    }
-    setSeeding(false);
-    useOj.getState().say(`导入完成：${n} / ${SEED_PROBLEMS.length} 道题`);
-    load();
-  };
 
   return (
     <div>
@@ -392,11 +378,6 @@ function ProblemList() {
             style={miniBtn(theme)}
           >清除筛选</button>
         )}
-        {isAdmin && (
-          <button onClick={seed} disabled={seeding} style={btnPrimary(theme)}>
-            {seeding ? '导入中…' : `导入内置 ${SEED_PROBLEMS.length} 道题`}
-          </button>
-        )}
       </div>
 
       {/* 已选标签 */}
@@ -418,7 +399,7 @@ function ProblemList() {
       {loading ? (
         <Empty theme={theme} text="加载中…" />
       ) : filtered.length === 0 ? (
-        <Empty theme={theme} text={list.length === 0 ? '题库是空的。管理员可以点上面的按钮导入内置题目。' : '没有匹配的题目'} />
+        <Empty theme={theme} text={list.length === 0 ? '题库是空的。管理员可以在「管理」里新建题目。' : '没有匹配的题目'} />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {filtered.map((p, i) => {
@@ -1115,9 +1096,10 @@ function AdminPanel() {
   // 自动生成
   const [genRef, setGenRef] = useState('');
   const [genLang, setGenLang] = useState('cpp');
-  const [genSpec, setGenSpec] = useState({
-    gen: 'ints', nMin: 1, nMax: 10, vMin: -1000, vMax: 1000,
-  });
+  // 输入变量描述（可从代码自动识别，也可手改；\n 表示换行）
+  const [genVars, setGenVars] = useState('');
+  const [genInferred, setGenInferred] = useState(false);
+  const [genBnd, setGenBnd] = useState({ nMin: 1, nMax: 10, vMin: 1, vMax: 100 });
   const [genCount, setGenCount] = useState(10);
   const [generating, setGenerating] = useState(false);
   const [genResult, setGenResult] = useState<any>(null);
@@ -1201,21 +1183,52 @@ function AdminPanel() {
     else say2('err', r.message || '删除失败');
   };
 
+  /** 从参考代码推断输入变量 */
+  const inferVars = async (code: string) => {
+    if (!code.trim()) return;
+    const r = await callOj('ojInferVars', { code });
+    if (r.ok && r.vars && r.vars.length) {
+      setGenVars(r.vars.join(' '));
+      setGenInferred(true);
+    } else {
+      setGenVars('');
+      setGenInferred(false);
+    }
+  };
+
   const doGenerate = async () => {
     if (!genRef.trim()) { say2('err', '请填写参考解法代码'); return; }
     setGenerating(true);
     setGenResult(null);
+
+    // 变量为空时先尝试自动识别
+    let varsText = genVars.trim();
+    if (!varsText) {
+      const inf = await callOj('ojInferVars', { code: genRef });
+      if (inf.ok && inf.vars && inf.vars.length) {
+        varsText = inf.vars.join(' ');
+        setGenVars(varsText);
+        setGenInferred(true);
+      }
+    }
+
     const r = await callOj('ojGenerateTests', {
       reference: genRef,
       language: genLang,
-      spec: genSpec,
+      spec: {
+        // 带换行的描述原样传给后端，后端按 \n 分组
+        lines: varsText,
+        vars: varsText.replace(/\\n|\n/g, ' ').split(/\s+/).filter(Boolean),
+        nMin: genBnd.nMin,
+        nMax: genBnd.nMax,
+        value: { min: genBnd.vMin, max: genBnd.vMax },
+      },
       count: genCount,
       timeLimit: Number(form?.timeLimit) || 1000,
     });
     setGenerating(false);
     setGenResult(r);
     if (r.ok) {
-      // 自动填进表单
       const existing = (() => { try { return JSON.parse(form?.testsText || '[]'); } catch { return []; } })();
       const merged = [...existing, ...r.tests];
       setForm((f: any) => f ? { ...f, testsText: JSON.stringify(merged, null, 1) } : f);
@@ -1388,13 +1401,63 @@ function AdminPanel() {
                 跑参考解法拿标准输出。若参考解法 <code>return 1</code> 或崩溃，该数据视为不合法并自动重造。
               </div>
               <Field label="参考解法代码" theme={theme}>
-                <textarea value={genRef} onChange={(e) => setGenRef(e.target.value)}
-                  placeholder="把能 AC 的代码粘贴到这里"
+                <textarea value={genRef}
+                  onChange={(e) => {
+                    setGenRef(e.target.value);
+                    setGenInferred(false);
+                  }}
+                  onBlur={() => { if (!genVars.trim()) inferVars(genRef); }}
+                  placeholder="把能 AC 的代码粘贴到这里，系统会自动识别输入变量"
                   style={{
                     ...inputStyle(theme, '100%'), height: 110, resize: 'vertical',
                     fontFamily: "'JetBrains Mono', Consolas, monospace", fontSize: 11.5,
                   }} />
               </Field>
+
+              {/* 输入变量（可自动识别，可手改，\n 表示换行） */}
+              <Field
+                label={`输入变量${genInferred ? '（已从代码自动识别）' : ''}`}
+                theme={theme}
+              >
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    value={genVars}
+                    onChange={(e) => { setGenVars(e.target.value); setGenInferred(false); }}
+                    placeholder="如：n m k"
+                    style={{
+                      ...inputStyle(theme, '100%'), flex: 1,
+                      fontFamily: "'JetBrains Mono', Consolas, monospace",
+                    }}
+                  />
+                  <button
+                    onClick={() => inferVars(genRef)}
+                    style={miniBtn(theme)}
+                    title="从参考代码重新识别输入变量"
+                  >识别</button>
+                </div>
+                <div style={{ fontSize: 10.5, color: theme.muted, marginTop: 4, lineHeight: 1.6 }}>
+                  想换行就写成 <code style={{ padding: '0 3px' }}>n\nm k</code>（n 单独一行，m k 一行）。
+                  留空则自动从代码里识别。
+                </div>
+                {/* 换行预览 */}
+                {genVars.trim() && (
+                  <div style={{
+                    marginTop: 6, padding: '6px 10px', borderRadius: 7,
+                    background: `${theme.accent}0d`, border: `1px dashed ${theme.accent}44`,
+                    fontFamily: "'JetBrains Mono', Consolas, monospace",
+                    fontSize: 11, color: theme.muted, whiteSpace: 'pre',
+                  }}>
+                    {genVars.replace(/\\n/g, '\n').split('\n').map((line, i) => (
+                      <div key={i}>
+                        {line.split(/\s+/).filter(Boolean).map((v) => (
+                          <span key={v} style={{ marginRight: 10, color: theme.accent2 }}>{v}</span>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Field>
+
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginTop: 8 }}>
                 <Field label="语言" theme={theme}>
                   <select value={genLang} onChange={(e) => setGenLang(e.target.value)} style={inputStyle(theme, '100%')}>
@@ -1404,43 +1467,30 @@ function AdminPanel() {
                     <option value="java">Java</option>
                   </select>
                 </Field>
-                <Field label="数据类型" theme={theme}>
-                  <select value={genSpec.gen}
-                    onChange={(e) => setGenSpec({ ...genSpec, gen: e.target.value })}
-                    style={inputStyle(theme, '100%')}>
-                    <option value="ints">一行若干整数</option>
-                    <option value="array">n + 数组</option>
-                    <option value="lines">多行（首行 n）</option>
-                    <option value="matrix">n×m 矩阵</option>
-                    <option value="string">小写字母串</option>
-                  </select>
-                </Field>
-                <Field label="数量" theme={theme}>
+                <Field label="生成数量" theme={theme}>
                   <input type="number" value={genCount}
                     onChange={(e) => setGenCount(Number(e.target.value))}
                     style={inputStyle(theme, '100%')} />
                 </Field>
                 <Field label="n 范围" theme={theme}>
                   <div style={{ display: 'flex', gap: 4 }}>
-                    <input type="number" value={genSpec.nMin}
-                      onChange={(e) => setGenSpec({ ...genSpec, nMin: Number(e.target.value) })}
+                    <input type="number" value={genBnd.nMin}
+                      onChange={(e) => setGenBnd({ ...genBnd, nMin: Number(e.target.value) })}
                       style={{ ...inputStyle(theme, '100%'), minWidth: 0 }} />
-                    <input type="number" value={genSpec.nMax}
-                      onChange={(e) => setGenSpec({ ...genSpec, nMax: Number(e.target.value) })}
+                    <input type="number" value={genBnd.nMax}
+                      onChange={(e) => setGenBnd({ ...genBnd, nMax: Number(e.target.value) })}
                       style={{ ...inputStyle(theme, '100%'), minWidth: 0 }} />
                   </div>
                 </Field>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
-                <Field label="数值下界" theme={theme}>
-                  <input type="number" value={genSpec.vMin}
-                    onChange={(e) => setGenSpec({ ...genSpec, vMin: Number(e.target.value) })}
-                    style={inputStyle(theme, '100%')} />
-                </Field>
-                <Field label="数值上界" theme={theme}>
-                  <input type="number" value={genSpec.vMax}
-                    onChange={(e) => setGenSpec({ ...genSpec, vMax: Number(e.target.value) })}
-                    style={inputStyle(theme, '100%')} />
+                <Field label="数值范围" theme={theme}>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <input type="number" value={genBnd.vMin}
+                      onChange={(e) => setGenBnd({ ...genBnd, vMin: Number(e.target.value) })}
+                      style={{ ...inputStyle(theme, '100%'), minWidth: 0 }} />
+                    <input type="number" value={genBnd.vMax}
+                      onChange={(e) => setGenBnd({ ...genBnd, vMax: Number(e.target.value) })}
+                      style={{ ...inputStyle(theme, '100%'), minWidth: 0 }} />
+                  </div>
                 </Field>
               </div>
               <button onClick={doGenerate} disabled={generating}
