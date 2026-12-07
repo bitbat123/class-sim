@@ -48,6 +48,8 @@ const ALLOWED_TAGS = new Set([
   'p', 'br', 'strong', 'em', 'del', 'code', 'pre', 'blockquote',
   'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'a', 'span',
+  // 图片
+  'img', 'figure', 'figcaption',
   // KaTeX / MathML 输出用到的标签
   'math', 'semantics', 'annotation', 'mrow', 'mi', 'mo', 'mn', 'ms', 'mtext',
   'msup', 'msub', 'msubsup', 'mfrac', 'msqrt', 'mroot', 'mtable', 'mtr', 'mtd',
@@ -57,11 +59,24 @@ const ALLOWED_TAGS = new Set([
 const ALLOWED_ATTR = new Set([
   'href', 'title', 'class', 'style',
   'aria-hidden', 'aria-label', 'role',
+  // 图片属性
+  'src', 'alt', 'width', 'height', 'loading',
   // KaTeX / MathML 属性
   'xmlns', 'display', 'encoding', 'mathvariant', 'stretchy', 'fence',
-  'separator', 'lspace', 'rspace', 'width', 'height', 'viewbox', 'd',
+  'separator', 'lspace', 'rspace', 'viewbox', 'd',
   'fill', 'stroke', 'stroke-width', 'x1', 'y1', 'x2', 'y2', 'preserveaspectratio',
 ]);
+
+/** src 白名单：只允许 https、站内相对路径、以及我们上传的 base64 图片 */
+function isSafeSrc(v: string): boolean {
+  const s = String(v || '').trim();
+  if (/^https?:\/\//i.test(s)) return true;
+  if (/^\/(?!\/)/.test(s)) return true;              // /xxx
+  if (/^\.{1,2}\//.test(s)) return true;             // ./xxx ../xxx
+  // base64 图片（上传功能产生）
+  if (/^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(s)) return true;
+  return false;
+}
 
 /** 极简 HTML 清洗：白名单标签 + 属性，去掉 script/style/on* 事件 */
 function sanitize(html: string): string {
@@ -89,6 +104,10 @@ function sanitize(html: string): string {
         const val = a[3] ?? a[4] ?? a[5] ?? '';
         // href 只允许 http/https/相对
         if (name === 'href' && !/^(https?:|#|\/|\.)/i.test(val)) continue;
+        // src 只允许图片白名单（防 javascript: / data:text/html 等 XSS）
+        if (name.toLowerCase() === 'src' && !isSafeSrc(val)) continue;
+        // style 里禁止表达式注入
+        if (name.toLowerCase() === 'style' && /expression|behavior|javascript:|url\s*\(/i.test(val)) continue;
         safeAttrs += ` ${name}="${val.replace(/"/g, '&quot;')}"`;
       }
     }
@@ -449,6 +468,33 @@ function markdownCss(theme: Theme, compact?: boolean): string {
 .md-body .hljs-bullet { color: ${theme.code.number}; }
 .md-body .hljs-addition { color: #22c55e; }
 .md-body .hljs-deletion { color: #ef4444; }
+/* ---- 图片 ---- */
+.md-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid ${theme.border};
+  background: ${theme.code.bg};
+  display: block;
+  margin: ${compact ? '8px 0' : '12px 0'};
+}
+/* 行内小图（例如公式旁的小图标） */
+.md-body p > img:only-child {
+  margin-left: auto;
+  margin-right: auto;
+}
+.md-body figure { margin: ${compact ? '8px 0' : '12px 0'}; }
+.md-body figcaption {
+  font-size: 11.5px;
+  color: ${theme.muted};
+  text-align: center;
+  margin-top: 5px;
+}
+/* 图片加载失败的占位 */
+.md-body img:not([src]), .md-body img[src=""] {
+  min-height: 40px;
+  border-style: dashed;
+}
 .md-body pre {
   background: ${theme.code.bg};
   border: 1px solid ${theme.border};

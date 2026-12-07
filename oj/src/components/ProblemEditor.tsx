@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { callOj } from '../cloud';
 import type { Theme } from '../themes';
 import { DIFFICULTIES } from '../types';
+import ImageUploader from './ImageUploader';
 
 export interface SampleRow { input: string; output: string; note?: string }
 export interface TestRow { input: string; output: string }
@@ -279,26 +280,53 @@ export default function ProblemEditor({
         </Field>
       </div>
 
-      <Field label="题目描述（支持 Markdown / LaTeX）" theme={theme}>
+      <div style={{ marginTop: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 11, color: theme.muted }}>题目描述（支持 Markdown / LaTeX）</span>
+          <div style={{ flex: 1 }} />
+          <ImageUploader
+            theme={theme}
+            compact
+            onInsert={(md) => set({ statement: (form.statement || '') + '\n' + md })}
+          />
+        </div>
         <textarea value={form.statement} onChange={(e) => set({ statement: e.target.value })}
           style={{ ...inp(theme), height: 96, resize: 'vertical', fontFamily: 'inherit' }} />
-      </Field>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <Field label="输入格式" theme={theme}>
-          <textarea value={form.inputFormat} onChange={(e) => set({ inputFormat: e.target.value })}
-            style={{ ...inp(theme), height: 58, resize: 'vertical', fontFamily: 'inherit' }} />
-        </Field>
-        <Field label="输出格式" theme={theme}>
-          <textarea value={form.outputFormat} onChange={(e) => set({ outputFormat: e.target.value })}
-            style={{ ...inp(theme), height: 58, resize: 'vertical', fontFamily: 'inherit' }} />
-        </Field>
       </div>
 
-      <Field label="提示" theme={theme}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, marginBottom: 4 }}>
+            <span style={{ fontSize: 11, color: theme.muted }}>输入格式</span>
+            <div style={{ flex: 1 }} />
+            <ImageUploader theme={theme} compact
+              onInsert={(md) => set({ inputFormat: (form.inputFormat || '') + '\n' + md })} />
+          </div>
+          <textarea value={form.inputFormat} onChange={(e) => set({ inputFormat: e.target.value })}
+            style={{ ...inp(theme), height: 58, resize: 'vertical', fontFamily: 'inherit' }} />
+        </div>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, marginBottom: 4 }}>
+            <span style={{ fontSize: 11, color: theme.muted }}>输出格式</span>
+            <div style={{ flex: 1 }} />
+            <ImageUploader theme={theme} compact
+              onInsert={(md) => set({ outputFormat: (form.outputFormat || '') + '\n' + md })} />
+          </div>
+          <textarea value={form.outputFormat} onChange={(e) => set({ outputFormat: e.target.value })}
+            style={{ ...inp(theme), height: 58, resize: 'vertical', fontFamily: 'inherit' }} />
+        </div>
+      </div>
+
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, marginBottom: 4 }}>
+          <span style={{ fontSize: 11, color: theme.muted }}>提示</span>
+          <div style={{ flex: 1 }} />
+          <ImageUploader theme={theme} compact
+            onInsert={(md) => set({ hint: (form.hint || '') + '\n' + md })} />
+        </div>
         <textarea value={form.hint} onChange={(e) => set({ hint: e.target.value })}
           style={{ ...inp(theme), height: 48, resize: 'vertical', fontFamily: 'inherit' }} />
-      </Field>
+      </div>
 
       {/* ================= 样例（可任意多组） ================= */}
       <div style={section(theme)}>
