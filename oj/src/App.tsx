@@ -14,6 +14,7 @@ import {
 } from './types';
 import { FONTS, rgba } from './themes';
 import AppearanceStudio from './components/AppearanceStudio';
+import ProblemEditor, { type ProblemForm } from './components/ProblemEditor';
 
 const DEFAULT_CODE: Record<string, string> = {
   cpp: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    \n    return 0;\n}\n',
@@ -1557,21 +1558,13 @@ function AdminPanel() {
   const [perm, setPerm] = useState<OjPerm | null>(null);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-
-  // 编辑表单
-  const [form, setForm] = useState<any>(null);
+  const [form, setForm] = useState<ProblemForm | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // 自动生成
-  const [genRef, setGenRef] = useState('');
-  const [genLang, setGenLang] = useState('cpp');
-  // 输入变量描述（可从代码自动识别，也可手改；\n 表示换行）
-  const [genVars, setGenVars] = useState('');
-  const [genInferred, setGenInferred] = useState(false);
-  const [genBnd, setGenBnd] = useState({ nMin: 1, nMax: 10, vMin: 1, vMax: 100 });
-  const [genCount, setGenCount] = useState(10);
-  const [generating, setGenerating] = useState(false);
-  const [genResult, setGenResult] = useState<any>(null);
+  const say2 = (type: 'ok' | 'err', text: string) => {
+    setMsg({ type, text });
+    setTimeout(() => setMsg(null), 5000);
+  };
 
   const load = async () => {
     setLoading(true);
@@ -1584,57 +1577,62 @@ function AdminPanel() {
   };
   useEffect(() => { load(); }, []);
 
-  const say2 = (type: 'ok' | 'err', text: string) => {
-    setMsg({ type, text });
-    setTimeout(() => setMsg(null), 5000);
-  };
-
   const openEdit = async (slug: string) => {
-    try {
-      const r = await callOj('ojProblem', { slug });
-      if (!r.ok) { say2('err', r.message || '加载失败'); return; }
-      if (!r.problem) { say2('err', '返回数据为空'); return; }
-      setForm({ ...r.problem, testsText: JSON.stringify(r.problem.tests || [], null, 1) });
-      setGenRef('');
-      setGenResult(null);
-    } catch (e: any) {
-      say2('err', '加载题目失败：' + (e && e.message ? e.message : String(e)));
-    }
+    const r = await callOj('ojProblem', { slug });
+    if (!r.ok || !r.problem) { say2('err', r.message || '加载失败'); return; }
+    const p = r.problem;
+    setForm({
+      slug: p.slug,
+      code: p.code,
+      title: p.title || '',
+      difficulty: p.difficulty || 'intro',
+      statement: p.statement || '',
+      inputFormat: p.inputFormat || '',
+      outputFormat: p.outputFormat || '',
+      hint: p.hint || '',
+      tags: p.tags || [],
+      samples: (p.samples || []).map((s: any) => ({ input: s.input || '', output: s.output || '', note: s.note || '' })),
+      tests: p.tests || [],
+      timeLimit: p.timeLimit || 1000,
+      memoryLimit: p.memoryLimit || 131072,
+      visible: p.visible !== false,
+      spjSource: p.spjSource || '',
+      spjLanguage: p.spjLanguage || 'cpp',
+    });
   };
 
   const openNew = () => {
     setForm({
-      slug: '', title: '', difficulty: 'intro',
-      statement: '', inputFormat: '', outputFormat: '',
-      hint: '', tags: [], samples: [], timeLimit: 1000, memoryLimit: 131072,
-      visible: true, tests: [], testsText: '[]',
+      title: '', difficulty: 'intro',
+      statement: '', inputFormat: '', outputFormat: '', hint: '',
+      tags: [], samples: [], tests: [],
+      timeLimit: 1000, memoryLimit: 131072, visible: true,
+      spjSource: '', spjLanguage: 'cpp',
     });
-    setGenRef('');
-    setGenResult(null);
   };
 
   const save = async () => {
     if (!form) return;
     setSaving(true);
-    let tests;
-    try { tests = JSON.parse(form.testsText || '[]'); }
-    catch { setSaving(false); say2('err', '测试点 JSON 格式错误'); return; }
-    const payload = {
-      slug: form.slug || undefined,
-      title: form.title,
-      difficulty: form.difficulty,
-      statement: form.statement,
-      inputFormat: form.inputFormat,
-      outputFormat: form.outputFormat,
-      hint: form.hint,
-      tags: form.tags,
-      samples: form.samples,
-      tests,
-      timeLimit: Number(form.timeLimit) || 1000,
-      memoryLimit: Number(form.memoryLimit) || 131072,
-      visible: form.visible !== false,
-    };
-    const r = await callOj('ojProblemSave', { problem: payload });
+    const r = await callOj('ojProblemSave', {
+      problem: {
+        slug: form.slug || undefined,
+        title: form.title,
+        difficulty: form.difficulty,
+        statement: form.statement,
+        inputFormat: form.inputFormat,
+        outputFormat: form.outputFormat,
+        hint: form.hint,
+        tags: form.tags,
+        samples: form.samples,
+        tests: form.tests,
+        timeLimit: form.timeLimit,
+        memoryLimit: form.memoryLimit,
+        visible: form.visible,
+        spjSource: form.spjSource || '',
+        spjLanguage: form.spjLanguage || 'cpp',
+      },
+    });
     setSaving(false);
     if (r.ok) {
       say2('ok', r.code ? `已保存（${r.code}）` : '已保存');
@@ -1645,66 +1643,12 @@ function AdminPanel() {
     }
   };
 
-  const del = async (slug: string, code: string) => {
-    if (!confirm(`确定删除题目 ${code}？\n\n删除后无法恢复，相关提交记录会保留。`)) return;
-    const r = await callOj('ojProblemDelete', { slug });
+  const del = async () => {
+    if (!form?.slug) return;
+    if (!confirm(`确定删除题目 ${form.code}？\n\n删除后无法恢复。`)) return;
+    const r = await callOj('ojProblemDelete', { slug: form.slug });
     if (r.ok) { say2('ok', '已删除'); setForm(null); load(); }
     else say2('err', r.message || '删除失败');
-  };
-
-  /** 从参考代码推断输入变量 */
-  const inferVars = async (code: string) => {
-    if (!code.trim()) return;
-    const r = await callOj('ojInferVars', { code });
-    if (r.ok && r.vars && r.vars.length) {
-      setGenVars(r.vars.join(' '));
-      setGenInferred(true);
-    } else {
-      setGenVars('');
-      setGenInferred(false);
-    }
-  };
-
-  const doGenerate = async () => {
-    if (!genRef.trim()) { say2('err', '请填写参考解法代码'); return; }
-    setGenerating(true);
-    setGenResult(null);
-
-    // 变量为空时先尝试自动识别
-    let varsText = genVars.trim();
-    if (!varsText) {
-      const inf = await callOj('ojInferVars', { code: genRef });
-      if (inf.ok && inf.vars && inf.vars.length) {
-        varsText = inf.vars.join(' ');
-        setGenVars(varsText);
-        setGenInferred(true);
-      }
-    }
-
-    const r = await callOj('ojGenerateTests', {
-      reference: genRef,
-      language: genLang,
-      spec: {
-        // 带换行的描述原样传给后端，后端按 \n 分组
-        lines: varsText,
-        vars: varsText.replace(/\\n|\n/g, ' ').split(/\s+/).filter(Boolean),
-        nMin: genBnd.nMin,
-        nMax: genBnd.nMax,
-        value: { min: genBnd.vMin, max: genBnd.vMax },
-      },
-      count: genCount,
-      timeLimit: Number(form?.timeLimit) || 1000,
-    });
-    setGenerating(false);
-    setGenResult(r);
-    if (r.ok) {
-      const existing = (() => { try { return JSON.parse(form?.testsText || '[]'); } catch { return []; } })();
-      const merged = [...existing, ...r.tests];
-      setForm((f: any) => f ? { ...f, testsText: JSON.stringify(merged, null, 1) } : f);
-      say2('ok', r.message || '已生成');
-    } else {
-      say2('err', r.message || '生成失败');
-    }
   };
 
   if (loading) return <Empty theme={theme} text="加载中…" />;
@@ -1716,8 +1660,8 @@ function AdminPanel() {
       <SectionTitle
         title="题目管理"
         sub={perm ? (perm.canHash
-          ? `你可以创建 # 系列题目和删除题目（${perm.canDelete ? '可删除' : '不可删除'}）`
-          : '你可以创建 C 系列题目，只能编辑自己的') : ''}
+          ? `可创建 # 系列题目${perm.canDelete ? '，可删除' : ''}`
+          : '可创建 C 系列题目，只能编辑自己的') : ''}
       />
 
       {msg && (
@@ -1729,7 +1673,7 @@ function AdminPanel() {
         }}>{msg.text}</div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 14, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '240px 1fr', gap: 14, alignItems: 'start' }}>
         {/* 左：题目列表 */}
         <div style={panelStyle(theme)}>
           {canCreate && (
@@ -1739,27 +1683,18 @@ function AdminPanel() {
           )}
           <div style={{ maxHeight: 560, overflowY: 'auto' }}>
             {list.map((p) => {
-              const editing = form && form.slug === p.slug;
+              const on = form?.slug === p.slug;
               return (
-              <div
-                key={p.slug}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 6,
-                  borderBottom: `1px solid ${theme.border}`,
-                  background: editing ? `${theme.accent}1e` : 'transparent',
-                  borderRadius: 6,
-                }}
-              >
-                {/* 主体：点击编辑 */}
                 <button
+                  key={p.slug}
                   onClick={() => openEdit(p.slug)}
-                  title="点击编辑"
                   style={{
-                    flex: 1, display: 'flex', alignItems: 'center', gap: 8,
-                    padding: '7px 8px', fontSize: 12.5,
-                    background: 'transparent', border: 0,
+                    display: 'flex', alignItems: 'center', gap: 7, width: '100%',
+                    padding: '7px 8px', border: 0, borderRadius: 6,
+                    background: on ? `${theme.accent}1e` : 'transparent',
                     cursor: 'pointer', font: 'inherit', textAlign: 'left',
-                    color: theme.text, minWidth: 0,
+                    color: theme.text, fontSize: 12.5,
+                    borderBottom: `1px solid ${theme.border}`,
                   }}
                 >
                   <span style={{
@@ -1769,235 +1704,34 @@ function AdminPanel() {
                   <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {p.title}
                   </span>
-                  <span style={{ fontSize: 10, color: theme.muted }}>{p.testCount}点</span>
+                  <span style={{ fontSize: 10, color: theme.muted }}>{p.testCount}</span>
                 </button>
-                {perm?.canDelete && (
-                  <button
-                    onClick={() => del(p.slug, p.code)}
-                    style={{ ...miniBtn(theme), marginRight: 6 }}
-                  >删</button>
-                )}
-              </div>
               );
             })}
           </div>
         </div>
 
-        {/* 右：编辑表单 */}
+        {/* 右：编辑器 */}
         {!form ? (
           <Empty theme={theme} text={canCreate ? '点「新建题目」或左侧题目开始编辑' : '你没有创建或编辑题目的权限'} />
         ) : (
-          <div style={panelStyle(theme)}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-              <h3 style={{ margin: 0, fontSize: 15 }}>
-                {form.slug ? `编辑 ${form.code || ''}` : '新建题目'}
-              </h3>
-              {!form.slug && (
-                <span style={{ fontSize: 11.5, color: theme.muted }}>
-                  题号会自动分配（{perm?.canHash ? '#' : 'C'} 系列顺序递增）
-                </span>
-              )}
-              <div style={{ flex: 1 }} />
-              <button onClick={() => setForm(null)} style={miniBtn(theme)}>关闭</button>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Field label="标题" theme={theme}>
-                <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  placeholder="如：A + B Problem" style={inputStyle(theme, '100%')} />
-              </Field>
-              <Field label="难度" theme={theme}>
-                <select value={form.difficulty} onChange={(e) => setForm({ ...form, difficulty: e.target.value })}
-                  style={inputStyle(theme, '100%')}>
-                  {DIFFICULTIES.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
-                </select>
-              </Field>
-              <Field label="时限（毫秒）" theme={theme}>
-                <input type="number" value={form.timeLimit}
-                  onChange={(e) => setForm({ ...form, timeLimit: e.target.value })}
-                  style={inputStyle(theme, '100%')} />
-              </Field>
-              <Field label="内存（KB）" theme={theme}>
-                <input type="number" value={form.memoryLimit}
-                  onChange={(e) => setForm({ ...form, memoryLimit: e.target.value })}
-                  style={inputStyle(theme, '100%')} />
-              </Field>
-            </div>
-
-            <Field label="题目描述（支持 Markdown）" theme={theme}>
-              <textarea value={form.statement}
-                onChange={(e) => setForm({ ...form, statement: e.target.value })}
-                style={{ ...inputStyle(theme, '100%'), height: 100, resize: 'vertical', fontFamily: 'inherit' }} />
-            </Field>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Field label="输入格式" theme={theme}>
-                <textarea value={form.inputFormat}
-                  onChange={(e) => setForm({ ...form, inputFormat: e.target.value })}
-                  style={{ ...inputStyle(theme, '100%'), height: 60, resize: 'vertical', fontFamily: 'inherit' }} />
-              </Field>
-              <Field label="输出格式" theme={theme}>
-                <textarea value={form.outputFormat}
-                  onChange={(e) => setForm({ ...form, outputFormat: e.target.value })}
-                  style={{ ...inputStyle(theme, '100%'), height: 60, resize: 'vertical', fontFamily: 'inherit' }} />
-              </Field>
-            </div>
-            <Field label="提示" theme={theme}>
-              <textarea value={form.hint}
-                onChange={(e) => setForm({ ...form, hint: e.target.value })}
-                style={{ ...inputStyle(theme, '100%'), height: 50, resize: 'vertical', fontFamily: 'inherit' }} />
-            </Field>
-
-            {/* 测试点 */}
-            <Field label={`测试点（JSON，当前 ${(() => { try { return JSON.parse(form.testsText || '[]').length; } catch { return 0; } })()} 个）`} theme={theme}>
-              <textarea value={form.testsText}
-                onChange={(e) => setForm({ ...form, testsText: e.target.value })}
-                style={{
-                  ...inputStyle(theme, '100%'), height: 140, resize: 'vertical',
-                  fontFamily: "'JetBrains Mono', Consolas, monospace", fontSize: 11.5,
-                }} />
-            </Field>
-
-            {/* 自动生成测试点 */}
-            <div style={{
-              border: `1px dashed ${theme.accent}55`, borderRadius: 10,
-              padding: 12, marginTop: 6, background: `${theme.accent}06`,
-            }}>
-              <div style={{ fontSize: 12.5, fontWeight: 600, color: theme.accent, marginBottom: 8 }}>
-                ⚡ 自动生成测试点
-              </div>
-              <div style={{ fontSize: 11.5, color: theme.muted, marginBottom: 8, lineHeight: 1.7 }}>
-                填一份<strong>参考解法</strong>（保证正确的代码），选好数据范围，系统会随机造数据、
-                跑参考解法拿标准输出。若参考解法 <code>return 1</code> 或崩溃，该数据视为不合法并自动重造。
-              </div>
-              <Field label="参考解法代码" theme={theme}>
-                <textarea value={genRef}
-                  onChange={(e) => {
-                    setGenRef(e.target.value);
-                    setGenInferred(false);
-                  }}
-                  onBlur={() => { if (!genVars.trim()) inferVars(genRef); }}
-                  placeholder="把能 AC 的代码粘贴到这里，系统会自动识别输入变量"
-                  style={{
-                    ...inputStyle(theme, '100%'), height: 110, resize: 'vertical',
-                    fontFamily: "'JetBrains Mono', Consolas, monospace", fontSize: 11.5,
-                  }} />
-              </Field>
-
-              {/* 输入变量（可自动识别，可手改，\n 表示换行） */}
-              <Field
-                label={`输入变量${genInferred ? '（已从代码自动识别）' : ''}`}
-                theme={theme}
-              >
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input
-                    value={genVars}
-                    onChange={(e) => { setGenVars(e.target.value); setGenInferred(false); }}
-                    placeholder="如：n m k"
-                    style={{
-                      ...inputStyle(theme, '100%'), flex: 1,
-                      fontFamily: "'JetBrains Mono', Consolas, monospace",
-                    }}
-                  />
-                  <button
-                    onClick={() => inferVars(genRef)}
-                    style={miniBtn(theme)}
-                    title="从参考代码重新识别输入变量"
-                  >识别</button>
-                </div>
-                <div style={{ fontSize: 10.5, color: theme.muted, marginTop: 4, lineHeight: 1.6 }}>
-                  想换行就写成 <code style={{ padding: '0 3px' }}>n\nm k</code>（n 单独一行，m k 一行）。
-                  留空则自动从代码里识别。
-                </div>
-                {/* 换行预览 */}
-                {genVars.trim() && (
-                  <div style={{
-                    marginTop: 6, padding: '6px 10px', borderRadius: 7,
-                    background: `${theme.accent}0d`, border: `1px dashed ${theme.accent}44`,
-                    fontFamily: "'JetBrains Mono', Consolas, monospace",
-                    fontSize: 11, color: theme.muted, whiteSpace: 'pre',
-                  }}>
-                    {genVars.replace(/\\n/g, '\n').split('\n').map((line, i) => (
-                      <div key={i}>
-                        {line.split(/\s+/).filter(Boolean).map((v) => (
-                          <span key={v} style={{ marginRight: 10, color: theme.accent2 }}>{v}</span>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </Field>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginTop: 8 }}>
-                <Field label="语言" theme={theme}>
-                  <select value={genLang} onChange={(e) => setGenLang(e.target.value)} style={inputStyle(theme, '100%')}>
-                    <option value="cpp">C++</option>
-                    <option value="c">C</option>
-                    <option value="python">Python</option>
-                    <option value="java">Java</option>
-                  </select>
-                </Field>
-                <Field label="生成数量" theme={theme}>
-                  <input type="number" value={genCount}
-                    onChange={(e) => setGenCount(Number(e.target.value))}
-                    style={inputStyle(theme, '100%')} />
-                </Field>
-                <Field label="n 范围" theme={theme}>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    <input type="number" value={genBnd.nMin}
-                      onChange={(e) => setGenBnd({ ...genBnd, nMin: Number(e.target.value) })}
-                      style={{ ...inputStyle(theme, '100%'), minWidth: 0 }} />
-                    <input type="number" value={genBnd.nMax}
-                      onChange={(e) => setGenBnd({ ...genBnd, nMax: Number(e.target.value) })}
-                      style={{ ...inputStyle(theme, '100%'), minWidth: 0 }} />
-                  </div>
-                </Field>
-                <Field label="数值范围" theme={theme}>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    <input type="number" value={genBnd.vMin}
-                      onChange={(e) => setGenBnd({ ...genBnd, vMin: Number(e.target.value) })}
-                      style={{ ...inputStyle(theme, '100%'), minWidth: 0 }} />
-                    <input type="number" value={genBnd.vMax}
-                      onChange={(e) => setGenBnd({ ...genBnd, vMax: Number(e.target.value) })}
-                      style={{ ...inputStyle(theme, '100%'), minWidth: 0 }} />
-                  </div>
-                </Field>
-              </div>
-              <button onClick={doGenerate} disabled={generating}
-                style={{ ...btnPrimary(theme), marginTop: 10 }}>
-                {generating ? '生成中…（约 10-30 秒）' : '⚡ 生成并追加'}
-              </button>
-
-              {genResult && (
-                <div style={{
-                  marginTop: 10, fontSize: 11.5,
-                  color: genResult.ok ? '#86efac' : '#fca5a5',
-                }}>
-                  {genResult.message}
-                  {genResult.stats && genResult.stats.rejected && genResult.stats.rejected.length > 0 && (
-                    <div style={{ marginTop: 6, color: theme.muted }}>
-                      被拒样本：{genResult.stats.rejected.map((x: any, i: number) => (
-                        <div key={i} style={{ marginLeft: 10 }}>· {x.reason}（输入 {String(x.input).trim().slice(0, 30)}）</div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-              <button onClick={save} disabled={saving} style={btnPrimary(theme)}>
-                {saving ? '保存中…' : '保存'}
-              </button>
-              {form.slug && perm?.canDelete && (
-                <button onClick={() => del(form.slug, form.code)} style={btnGhost(theme)}>删除</button>
-              )}
-            </div>
-          </div>
+          <ProblemEditor
+            theme={theme}
+            form={form}
+            setForm={(f) => setForm(f)}
+            onSave={save}
+            onDelete={del}
+            onClose={() => setForm(null)}
+            saving={saving}
+            canDelete={!!perm?.canDelete}
+            say={say2}
+          />
         )}
       </div>
     </div>
   );
 }
+
 
 /** 表单小字段 */
 function Field({ label, children, theme }: { label: string; children: React.ReactNode; theme: any }) {
