@@ -736,6 +736,12 @@ function ProblemView({ slug }: { slug: string }) {
   const [newSolution, setNewSolution] = useState('');
   const [newComment, setNewComment] = useState('');
 
+  // ---- 自测面板 ----
+  const [showSelfTest, setShowSelfTest] = useState(false);
+  const [testInput, setTestInput] = useState('');
+  const [testRunning, setTestRunning] = useState(false);
+  const [testResult, setTestResult] = useState<any>(null);
+
   useEffect(() => {
     (async () => {
       const r = await callOj('ojProblem', { slug });
@@ -784,6 +790,47 @@ function ProblemView({ slug }: { slug: string }) {
     if (s.ok) setSolutions(s.list || []);
     const c = await callOj('ojComments', { slug });
     if (c.ok) setComments(c.list || []);
+  };
+
+  /**
+   * 自测：用给定输入跑代码，不判题、不计入提交。
+   * 面板按钮和样例旁「运行」都走这里。
+   */
+  const runSelfTest = async (inputOverride?: string) => {
+    if (!me) { useOj.getState().say('请先登录后再自测'); return; }
+    if (!code.trim()) { useOj.getState().say('代码是空的'); return; }
+    const stdin = inputOverride != null ? inputOverride : testInput;
+    if (inputOverride != null) setTestInput(inputOverride);
+
+    setShowSelfTest(true);
+    setTestRunning(true);
+    setTestResult(null);
+    try {
+      const r = await callOj('ojRun', {
+        language: lang,
+        source: code,
+        input: stdin,
+        timeLimit: problem?.timeLimit || 1000,
+      });
+      if (r.ok) {
+        setTestResult(r.result);
+      } else {
+        setTestResult({
+          status: 'ERROR',
+          message: r.message || '自测失败',
+          stdout: '', stderr: '', compileOutput: '',
+          timeMs: 0, memoryKb: 0,
+        });
+      }
+    } catch (e: any) {
+      setTestResult({
+        status: 'ERROR',
+        message: e?.message || '自测失败',
+        stdout: '', stderr: '', compileOutput: '',
+        timeMs: 0, memoryKb: 0,
+      });
+    }
+    setTestRunning(false);
   };
   useEffect(() => {
     if (tab === 'solutions' || tab === 'comments') loadCommunity();
@@ -839,12 +886,23 @@ function ProblemView({ slug }: { slug: string }) {
                 <Block title="样例" theme={theme}>
                   {problem.samples.map((s, i) => (
                     <div key={i} style={{ marginBottom: 14 }}>
-                      <div style={{ display: 'flex', gap: 10, marginBottom: 6 }}>
+                      <div style={{ display: 'flex', gap: 8, marginBottom: 6, alignItems: 'center' }}>
                         <span style={{ fontSize: 11.5, color: theme.muted }}>输入 {i + 1}</span>
                         <CopyBtn text={s.input} theme={theme} />
+                        <button
+                          onClick={() => runSelfTest(s.input)}
+                          title="用这份样例作为输入运行"
+                          style={{
+                            background: `${theme.accent}1a`,
+                            border: `1px solid ${theme.accent}66`,
+                            color: theme.accent,
+                            borderRadius: 5, padding: '1px 8px',
+                            fontSize: 10.5, cursor: 'pointer', font: 'inherit',
+                          }}
+                        >▶ 运行</button>
                       </div>
                       <pre style={preStyle(theme)}>{s.input}</pre>
-                      <div style={{ display: 'flex', gap: 10, margin: '9px 0 6px' }}>
+                      <div style={{ display: 'flex', gap: 8, margin: '9px 0 6px', alignItems: 'center' }}>
                         <span style={{ fontSize: 11.5, color: theme.muted }}>输出 {i + 1}</span>
                         <CopyBtn text={s.output} theme={theme} />
                       </div>
@@ -963,6 +1021,16 @@ function ProblemView({ slug }: { slug: string }) {
                 <button onClick={() => setFontSize((f) => Math.min(24, f + 1))} style={miniBtn(theme)}>+</button>
               </div>
               <div style={{ flex: 1 }} />
+              <button
+                onClick={() => setShowSelfTest((v) => !v)}
+                style={{
+                  ...btnGhost(theme),
+                  borderColor: showSelfTest ? theme.accent : theme.border,
+                  color: showSelfTest ? theme.accent : theme.muted,
+                }}
+              >
+                {showSelfTest ? '收起自测' : '⚡ 自测'}
+              </button>
               <button onClick={submit} disabled={judging} style={btnPrimary(theme)}>
                 {judging ? '评测中…' : '▶ 提交'}
               </button>
@@ -972,8 +1040,165 @@ function ProblemView({ slug }: { slug: string }) {
             </div>
           </div>
 
+          {showSelfTest && (
+            <SelfTestPanel
+              theme={theme}
+              input={testInput}
+              onInput={setTestInput}
+              running={testRunning}
+              result={testResult}
+              onRun={() => runSelfTest()}
+              onClose={() => setShowSelfTest(false)}
+              expected={problem.samples[0]?.output}
+            />
+          )}
+
           {result && <ResultPanel sub={result} theme={theme} />}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------- 自测面板 ----------------
+const TEST_STATUS: Record<string, { label: string; color: string }> = {
+  OK: { label: '运行完成', color: '#22c55e' },
+  CE: { label: '编译错误', color: '#a855f7' },
+  RE: { label: '运行时错误', color: '#f97316' },
+  TLE: { label: '运行超时', color: '#f59e0b' },
+  JUDGE_ERROR: { label: '判题服务异常', color: '#64748b' },
+  ERROR: { label: '自测失败', color: '#ef4444' },
+};
+
+function SelfTestPanel({
+  theme, input, onInput, running, result, onRun, onClose, expected,
+}: {
+  theme: any;
+  input: string;
+  onInput: (v: string) => void;
+  running: boolean;
+  result: any;
+  onRun: () => void;
+  onClose: () => void;
+  expected?: string;
+}) {
+  const st = result ? (TEST_STATUS[result.status] || TEST_STATUS.ERROR) : null;
+  const ok = result && result.status === 'OK';
+
+  // 和样例输出比对（仅当有样例时提示）
+  const matchesExpected = (() => {
+    if (!ok || expected == null) return null;
+    const norm = (s: string) => String(s).replace(/\r\n/g, '\n').replace(/[ \t]+$/gm, '').replace(/\n+$/, '');
+    return norm(result.stdout) === norm(expected);
+  })();
+
+  return (
+    <div style={{
+      ...panelStyle(theme),
+      marginTop: 14,
+      borderColor: st ? `${st.color}55` : theme.border,
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+        <span style={{ fontSize: 14, fontWeight: 700 }}>⚡ 自测</span>
+        <span style={{ fontSize: 11.5, color: theme.muted }}>
+          用自己的输入跑一遍，不判题、不计入提交
+        </span>
+        <div style={{ flex: 1 }} />
+        {result && st && (
+          <span style={{ fontSize: 12, color: st.color, fontWeight: 600 }}>{st.label}</span>
+        )}
+        {result && ok && (
+          <span style={{ fontSize: 11.5, color: theme.muted, fontVariantNumeric: 'tabular-nums' }}>
+            {result.timeMs} ms · {(result.memoryKb / 1024).toFixed(1)} MB
+          </span>
+        )}
+        <button onClick={onClose} style={miniBtn(theme)}>收起</button>
+      </div>
+
+      {matchesExpected != null && (
+        <div style={{
+          fontSize: 11.5, marginBottom: 10, padding: '6px 10px', borderRadius: 7,
+          background: matchesExpected ? 'rgba(34,197,94,0.1)' : 'rgba(251,146,60,0.1)',
+          border: `1px solid ${matchesExpected ? 'rgba(34,197,94,0.32)' : 'rgba(251,146,60,0.32)'}`,
+          color: matchesExpected ? '#86efac' : '#fdba74',
+        }}>
+          {matchesExpected ? '✓ 输出与样例 1 一致' : '⚠ 输出与样例 1 不一致'}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        {/* 输入 */}
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
+            <span style={{ fontSize: 11.5, color: theme.muted }}>输入</span>
+            <button onClick={() => onInput('')} style={miniBtn(theme)}>清空</button>
+          </div>
+          <textarea
+            value={input}
+            onChange={(e) => onInput(e.target.value)}
+            placeholder="在这里输入测试数据，例如：&#10;3 4"
+            spellCheck={false}
+            style={{
+              width: '100%', height: 132, resize: 'vertical', boxSizing: 'border-box',
+              background: theme.code.bg,
+              border: `1px solid ${theme.border}`,
+              color: theme.text,
+              borderRadius: 8, padding: '9px 12px',
+              fontFamily: "'JetBrains Mono', Consolas, monospace",
+              fontSize: 12.5, lineHeight: 1.65, outline: 'none',
+            }}
+          />
+        </div>
+
+        {/* 输出 */}
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
+            <span style={{ fontSize: 11.5, color: theme.muted }}>输出</span>
+            {result?.stdout && <CopyBtn text={result.stdout} theme={theme} />}
+          </div>
+          <div style={{
+            height: 132, overflow: 'auto', boxSizing: 'border-box',
+            background: theme.code.bg,
+            border: `1px solid ${theme.border}`,
+            borderRadius: 8, padding: '9px 12px',
+            fontFamily: "'JetBrains Mono', Consolas, monospace",
+            fontSize: 12.5, lineHeight: 1.65,
+            color: ok ? theme.text : theme.muted,
+            whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+          }}>
+            {running ? (
+              <span style={{ color: theme.muted }}>运行中…</span>
+            ) : !result ? (
+              <span style={{ color: theme.muted }}>点「运行自测」后这里显示输出</span>
+            ) : result.status === 'CE' ? (
+              <span style={{ color: '#f0abfc' }}>{result.compileOutput || '编译失败'}</span>
+            ) : result.status === 'RE' || result.status === 'TLE' ? (
+              <span style={{ color: '#fdba74' }}>
+                {result.message}
+                {result.stderr ? '\n\n' + result.stderr : ''}
+              </span>
+            ) : result.status === 'JUDGE_ERROR' || result.status === 'ERROR' ? (
+              <span style={{ color: '#fca5a5' }}>{result.message}</span>
+            ) : result.stdout ? (
+              result.stdout
+            ) : (
+              <span style={{ color: theme.muted }}>（无输出）</span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
+        <button onClick={onRun} disabled={running} style={btnPrimary(theme)}>
+          {running ? '运行中…' : '▶ 运行自测'}
+        </button>
+        {result && result.stderr && result.status !== 'RE' && (
+          <span style={{ fontSize: 11, color: theme.muted }}>（stderr 有内容，见输出面板）</span>
+        )}
+        <div style={{ flex: 1 }} />
+        <span style={{ fontSize: 11, color: theme.muted }}>
+          快捷键：Ctrl + Enter 提交
+        </span>
       </div>
     </div>
   );

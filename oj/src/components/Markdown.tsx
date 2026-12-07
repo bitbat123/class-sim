@@ -1,10 +1,40 @@
 // Markdown 渲染：题目描述、题解、讨论
-// marked 解析 + KaTeX 渲染数学公式 + 安全 HTML 过滤
+// marked 解析 + KaTeX 数学公式 + highlight.js 代码高亮 + 安全 HTML 过滤
 import { useMemo } from 'react';
 import { marked } from 'marked';
 import katex from 'katex';
+import hljs from 'highlight.js/lib/core';
+import cpp from 'highlight.js/lib/languages/cpp';
+import cLang from 'highlight.js/lib/languages/c';
+import python from 'highlight.js/lib/languages/python';
+import java from 'highlight.js/lib/languages/java';
+import javascript from 'highlight.js/lib/languages/javascript';
+import typescript from 'highlight.js/lib/languages/typescript';
+import bash from 'highlight.js/lib/languages/bash';
+import json from 'highlight.js/lib/languages/json';
+import plaintext from 'highlight.js/lib/languages/plaintext';
 import 'katex/dist/katex.min.css';
 import type { Theme } from '../themes';
+
+// 注册需要的语言（按需注册，避免打整个包）
+hljs.registerLanguage('cpp', cpp);
+hljs.registerLanguage('c', cLang);
+hljs.registerLanguage('python', python);
+hljs.registerLanguage('java', java);
+hljs.registerLanguage('javascript', javascript);
+hljs.registerLanguage('typescript', typescript);
+hljs.registerLanguage('bash', bash);
+hljs.registerLanguage('json', json);
+hljs.registerLanguage('plaintext', plaintext);
+
+/** 常见别名 → hljs 语言名 */
+const LANG_ALIAS: Record<string, string> = {
+  'c++': 'cpp', cxx: 'cpp', cc: 'cpp', hpp: 'cpp',
+  py: 'python', python3: 'python',
+  js: 'javascript', ts: 'typescript',
+  sh: 'bash', shell: 'bash', console: 'bash',
+  text: 'plaintext', txt: 'plaintext', '': 'plaintext',
+};
 
 interface Props {
   text: string;
@@ -230,6 +260,53 @@ marked.setOptions({
   breaks: true,
 });
 
+/**
+ * 代码块高亮：用 highlight.js 处理，并加上语言标签。
+ * 返回带 .hl-block 外壳的 HTML，便于 CSS 加标题栏。
+ */
+function highlightCode(code: string, rawLang: string): string {
+  const langKey = String(rawLang || '').toLowerCase().trim();
+  const lang = LANG_ALIAS[langKey] || langKey || 'plaintext';
+  let body: string;
+  let detected = lang;
+
+  try {
+    if (hljs.getLanguage(lang)) {
+      body = hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
+    } else {
+      // 未知语言：自动检测
+      const auto = hljs.highlightAuto(code);
+      body = auto.value;
+      detected = auto.language || 'plaintext';
+    }
+  } catch {
+    body = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    detected = 'plaintext';
+  }
+
+  const label = rawLang || (detected === 'plaintext' ? 'code' : detected);
+  // 用 data 属性存原始代码，供复制按钮读取
+  const encoded = encodeURIComponent(code);
+  return `<div class="hl-block" data-code="${encoded}">`
+    + `<div class="hl-head"><span class="hl-lang">${escapeHtml(String(label))}</span>`
+    + `<button class="hl-copy" type="button" data-copy="${encoded}">复制</button></div>`
+    + `<pre class="hl-pre"><code class="hljs language-${escapeHtml(detected)}">${body}</code></pre>`
+    + `</div>`;
+}
+
+// 覆盖 marked 默认的 code 渲染
+// marked 14 传对象 {text, lang}；老版本传 (code, infostring)，这里都兼容
+marked.use({
+  renderer: {
+    code(token: any, infostring?: string) {
+      const isObj = token && typeof token === 'object';
+      const text = isObj ? String(token.text ?? '') : String(token ?? '');
+      const lang = isObj ? String(token.lang ?? '') : String(infostring ?? '');
+      return highlightCode(text, lang);
+    },
+  } as any,
+});
+
 export default function Markdown({ text, theme, compact }: Props) {
   const html = useMemo(() => {
     if (!text) return '';
@@ -250,6 +327,18 @@ export default function Markdown({ text, theme, compact }: Props) {
       <div
         className="md-body"
         style={{ fontSize: compact ? 13 : 13.5, lineHeight: 1.85, color: theme.text }}
+        onClick={(e) => {
+          const btn = (e.target as HTMLElement).closest('.hl-copy') as HTMLElement | null;
+          if (!btn) return;
+          const code = decodeURIComponent(btn.getAttribute('data-copy') || '');
+          try {
+            navigator.clipboard.writeText(code).then(() => {
+              const old = btn.textContent || '复制';
+              btn.textContent = '已复制';
+              setTimeout(() => { btn.textContent = old; }, 1200);
+            }).catch(() => { /* 忽略 */ });
+          } catch { /* 忽略 */ }
+        }}
         dangerouslySetInnerHTML={{ __html: html }}
       />
     </>
@@ -281,6 +370,85 @@ function markdownCss(theme: Theme, compact?: boolean): string {
   font-size: 0.9em;
   color: ${theme.code.string};
 }
+/* ---- 代码块（highlight.js）---- */
+.md-body .hl-block {
+  background: ${theme.code.bg};
+  border: 1px solid ${theme.border};
+  border-radius: 9px;
+  overflow: hidden;
+  margin: ${compact ? '8px 0' : '12px 0'};
+}
+.md-body .hl-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  background: ${theme.accent}0d;
+  border-bottom: 1px solid ${theme.border};
+  font-size: 10.5px;
+}
+.md-body .hl-lang {
+  color: ${theme.accent};
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  letter-spacing: 0.5px;
+  text-transform: lowercase;
+}
+.md-body .hl-copy {
+  margin-left: auto;
+  background: transparent;
+  border: 1px solid ${theme.border};
+  color: ${theme.muted};
+  border-radius: 5px;
+  padding: 1px 8px;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  transition: all .13s;
+}
+.md-body .hl-copy:hover {
+  border-color: ${theme.accent};
+  color: ${theme.accent};
+  background: ${theme.accent}14;
+}
+.md-body .hl-pre {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 11px 14px !important;
+}
+.md-body .hl-pre code {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  font-size: 12.3px;
+  line-height: 1.7;
+  color: ${theme.code.plain};
+}
+/* highlight.js token 配色，跟随主题 */
+.md-body .hljs-keyword,
+.md-body .hljs-selector-tag,
+.md-body .hljs-built_in { color: ${theme.code.keyword}; font-weight: 600; }
+.md-body .hljs-string,
+.md-body .hljs-attr { color: ${theme.code.string}; }
+.md-body .hljs-comment,
+.md-body .hljs-quote { color: ${theme.code.comment}; font-style: italic; }
+.md-body .hljs-number,
+.md-body .hljs-literal { color: ${theme.code.number}; }
+.md-body .hljs-title,
+.md-body .hljs-function,
+.md-body .hljs-title.function_ { color: ${theme.code.func}; }
+.md-body .hljs-type,
+.md-body .hljs-class .hljs-title { color: ${theme.code.func}; }
+.md-body .hljs-variable,
+.md-body .hljs-name { color: ${theme.code.plain}; }
+.md-body .hljs-meta,
+.md-body .hljs-preprocessor { color: ${theme.accent2}; }
+.md-body .hljs-params { color: ${theme.code.plain}; }
+.md-body .hljs-symbol,
+.md-body .hljs-bullet { color: ${theme.code.number}; }
+.md-body .hljs-addition { color: #22c55e; }
+.md-body .hljs-deletion { color: #ef4444; }
 .md-body pre {
   background: ${theme.code.bg};
   border: 1px solid ${theme.border};
