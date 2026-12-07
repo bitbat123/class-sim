@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { callOj } from '../cloud';
 import type { Theme } from '../themes';
-import { DIFFICULTIES } from '../types';
+import { DIFF_BANDS, diffBandOf } from '../types';
 import ImageUploader from './ImageUploader';
 
 export interface SampleRow { input: string; output: string; note?: string }
@@ -12,7 +12,8 @@ export interface ProblemForm {
   slug?: string;
   code?: string;
   title: string;
-  difficulty: string;
+  /** 难度分 0~1000 */
+  difficulty: number;
   statement: string;
   inputFormat: string;
   outputFormat: string;
@@ -265,11 +266,49 @@ export default function ProblemEditor({
           <input value={form.title} onChange={(e) => set({ title: e.target.value })}
             placeholder="如：A + B Problem" style={inp(theme)} />
         </Field>
-        <Field label="难度" theme={theme}>
-          <select value={form.difficulty} onChange={(e) => set({ difficulty: e.target.value })} style={inp(theme)}>
-            {DIFFICULTIES.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
-          </select>
-        </Field>
+        <div>
+          <div style={{ fontSize: 11, color: theme.muted, marginBottom: 4 }}>
+            难度分（0–1000）
+          </div>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <input
+              type="number"
+              min={0}
+              max={1000}
+              value={Number(form.difficulty) || 0}
+              onChange={(e) => set({ difficulty: Math.max(0, Math.min(1000, Number(e.target.value) || 0)) })}
+              style={{ ...inp(theme), width: 78, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}
+            />
+            <span style={{
+              fontSize: 11.5, padding: '3px 10px', borderRadius: 999,
+              color: diffBandOf(Number(form.difficulty) || 0).color,
+              background: `${diffBandOf(Number(form.difficulty) || 0).color}1e`,
+              border: `1px solid ${diffBandOf(Number(form.difficulty) || 0).color}55`,
+              whiteSpace: 'nowrap',
+            }}>{diffBandOf(Number(form.difficulty) || 0).label}</span>
+          </div>
+          <input
+            type="range" min={0} max={1000} step={1}
+            value={Number(form.difficulty) || 0}
+            onChange={(e) => set({ difficulty: Number(e.target.value) })}
+            style={{ width: '100%', marginTop: 8, accentColor: diffBandOf(Number(form.difficulty) || 0).color }}
+          />
+          {/* 12 档刻度提示 */}
+          <div style={{
+            display: 'flex', marginTop: 2,
+            fontSize: 8.5, color: theme.muted,
+          }}>
+            {DIFF_BANDS.map((b) => (
+              <span key={b.key} style={{
+                flex: (b.max - b.min + 1),
+                textAlign: 'center',
+                overflow: 'hidden',
+                whiteSpace: 'nowrap',
+                color: diffBandOf(Number(form.difficulty) || 0).key === b.key ? b.color : theme.muted,
+              }}>{b.label}</span>
+            ))}
+          </div>
+        </div>
         <Field label="时限（毫秒）" theme={theme}>
           <input type="number" value={form.timeLimit}
             onChange={(e) => set({ timeLimit: Number(e.target.value) })} style={inp(theme)} />

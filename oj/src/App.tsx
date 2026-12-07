@@ -6,7 +6,7 @@ import AuthBar from './components/AuthBar';
 import { useOj } from './store/ojStore';
 import { callOj, login, restoreSession, getToken, clearToken, getUser } from './cloud';
 import {
-  DIFF_COLOR, DIFF_LABEL, DIFFICULTIES, VERDICT_COLOR, VERDICT_LABEL,
+  DIFF_BANDS, DIFF_COLOR, DIFF_LABEL, DIFFICULTIES, diffBandOf, diffColorOf, diffLabelOf, VERDICT_COLOR, VERDICT_LABEL,
   type CaseResult,
   type OjPerm,
   type Comment, type Contest, type Difficulty, type Language, type Problem,
@@ -28,6 +28,7 @@ const CODE_KEY = 'oj_code_';
 export default function App() {
   const { theme, background, ui, fx, route, toast, setMe } = useOj();
   const [booting, setBooting] = useState(true);
+
 
   // 恢复会话
   useEffect(() => {
@@ -430,7 +431,7 @@ function ProblemList() {
   const [ping, setPing] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
-  const [diff, setDiff] = useState<'all' | Difficulty>('all');
+  const [diff, setDiff] = useState<string>('all');
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<'all' | 'solved' | 'unsolved'>('all');
   const [diffOpen, setDiffOpen] = useState(false);
@@ -468,7 +469,7 @@ function ProblemList() {
   const filtered = useMemo(() => {
     const kw = q.trim().toLowerCase();
     return list.filter((p) => {
-      if (diff !== 'all' && p.difficulty !== diff) return false;
+      if (diff !== 'all' && (p.difficultyLabel || diffLabelOf(p.difficulty)) !== diff) return false;
       if (statusFilter === 'solved' && !solved.has(p.slug)) return false;
       if (statusFilter === 'unsolved' && solved.has(p.slug)) return false;
       // 标签：必须包含所有选中的标签
@@ -527,8 +528,8 @@ function ProblemList() {
           open={diffOpen}
           onToggle={() => { setDiffOpen((v) => !v); setTagOpen(false); }}
           onClose={() => setDiffOpen(false)}
-          label={diff === 'all' ? '全部难度' : DIFF_LABEL[diff as Difficulty]}
-          labelColor={diff === 'all' ? theme.text : DIFF_COLOR[diff as Difficulty]}
+          label={diff === 'all' ? '全部难度' : diffLabelOf(Number(diff))}
+          labelColor={diff === 'all' ? theme.text : diffColorOf(Number(diff))}
           width={210}
         >
           {({ close }) => (
@@ -537,17 +538,24 @@ function ProblemList() {
                 onClick={() => { setDiff('all'); close(); }}
                 style={dropItem(theme, diff === 'all')}
               >全部难度</button>
-              {DIFFICULTIES.map((d) => (
+              {DIFF_BANDS.map((b) => (
                 <button
-                  key={d.key}
-                  onClick={() => { setDiff(d.key); close(); }}
-                  style={dropItem(theme, diff === d.key)}
+                  key={b.key}
+                  onClick={() => { setDiff(b.label); close(); }}
+                  style={{
+                    ...dropItem(theme, diff === b.label),
+                    display: 'flex',
+                    alignItems: 'center',
+                  }}
                 >
                   <span style={{
                     display: 'inline-block', width: 7, height: 7, borderRadius: '50%',
-                    background: DIFF_COLOR[d.key], marginRight: 8,
+                    background: b.color, marginRight: 8, flexShrink: 0,
                   }} />
-                  {d.label}
+                  <span style={{ flex: 1 }}>{b.label}</span>
+                  <span style={{ fontSize: 10, color: theme.muted, marginLeft: 10 }}>
+                    {b.min}–{b.max}
+                  </span>
                 </button>
               ))}
             </div>
@@ -705,12 +713,12 @@ function ProblemList() {
                 color: DIFF_COLOR[p.difficulty], background: `${DIFF_COLOR[p.difficulty]}1e`,
                 border: `1px solid ${DIFF_COLOR[p.difficulty]}55`,
                 minWidth: 40, textAlign: 'center', whiteSpace: 'nowrap',
-              }}>{p.difficultyLabel || DIFF_LABEL[p.difficulty]}</span>
+              }}>{p.difficultyLabel || diffLabelOf(p.difficulty)}</span>
               <span style={{
                 fontSize: 11, color: theme.muted, minWidth: 66,
                 textAlign: 'right', fontVariantNumeric: 'tabular-nums',
               }}>
-                {p.testCount} 点
+                {p.testCount} 组
               </span>
             </div>
             );
@@ -854,7 +862,7 @@ function ProblemView({ slug }: { slug: string }) {
           fontSize: 12, padding: '3px 11px', borderRadius: 999,
           color: DIFF_COLOR[problem.difficulty], background: `${DIFF_COLOR[problem.difficulty]}1e`,
           border: `1px solid ${DIFF_COLOR[problem.difficulty]}55`,
-        }}>{problem.difficultyLabel || DIFF_LABEL[problem.difficulty]}</span>
+        }}>{problem.difficultyLabel || diffLabelOf(problem.difficulty)}</span>
         <span style={{ fontSize: 12, color: theme.muted }}>
           时限 {problem.timeLimit} ms · 内存 {(problem.memoryLimit / 1024).toFixed(0)} MB
         </span>
@@ -1585,7 +1593,7 @@ function AdminPanel() {
       slug: p.slug,
       code: p.code,
       title: p.title || '',
-      difficulty: p.difficulty || 'intro',
+      difficulty: Number(p.difficulty) || 60,
       statement: p.statement || '',
       inputFormat: p.inputFormat || '',
       outputFormat: p.outputFormat || '',
@@ -1603,7 +1611,7 @@ function AdminPanel() {
 
   const openNew = () => {
     setForm({
-      title: '', difficulty: 'intro',
+      title: '', difficulty: 60,
       statement: '', inputFormat: '', outputFormat: '', hint: '',
       tags: [], samples: [], tests: [],
       timeLimit: 1000, memoryLimit: 131072, visible: true,
@@ -1704,7 +1712,7 @@ function AdminPanel() {
                   <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {p.title}
                   </span>
-                  <span style={{ fontSize: 10, color: theme.muted }}>{p.testCount}</span>
+                  <span style={{ fontSize: 10, color: theme.muted }}>{p.testCount} 组</span>
                 </button>
               );
             })}

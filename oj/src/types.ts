@@ -1,8 +1,7 @@
 // OJ 前端类型
 
-export type Difficulty =
-  | 'intro' | 'pminus' | 'popular' | 'popularplus'
-  | 'improve' | 'improveplus' | 'province';
+/** 难度分数：0~1000，档位由分数区间推导 */
+export type Difficulty = number;
 
 export type Verdict =
   | 'AC' | 'WA' | 'TLE' | 'MLE' | 'CE' | 'RE' | 'OLE'
@@ -11,8 +10,11 @@ export type Verdict =
 export interface ProblemSummary {
   slug: string;
   title: string;
-  difficulty: Difficulty;
+  /** 难度分数 0~1000 */
+  difficulty: number;
+  difficultyScore?: number;
   difficultyLabel: string;
+  difficultyKey?: string;
   tags: string[];
   visible: boolean;
   testCount: number;
@@ -150,34 +152,64 @@ export const VERDICT_COLOR: Record<string, string> = {
   PENDING: '#60a5fa',
 };
 
-/** 7 级难度（对标洛谷） */
-export const DIFFICULTIES: { key: Difficulty; label: string }[] = [
-  { key: 'intro', label: '入门' },
-  { key: 'pminus', label: '普及-' },
-  { key: 'popular', label: '普及' },
-  { key: 'popularplus', label: '普及+/提高-' },
-  { key: 'improve', label: '提高' },
-  { key: 'improveplus', label: '提高+/省选-' },
-  { key: 'province', label: '省选' },
+// ---------------- 难度体系：12 档 × 0~1000 分 ----------------
+export interface DiffBand {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  color: string;
+}
+
+export const DIFF_BANDS: DiffBand[] = [
+  { key: 'intro', label: '入门', min: 0, max: 100, color: '#22c55e' },
+  { key: 'pminus', label: '普及-', min: 101, max: 200, color: '#4ade80' },
+  { key: 'popular', label: '普及', min: 201, max: 300, color: '#22d3ee' },
+  { key: 'popularplus', label: '普及+', min: 301, max: 400, color: '#38bdf8' },
+  { key: 'improveminus', label: '提高-', min: 401, max: 500, color: '#60a5fa' },
+  { key: 'improve', label: '提高', min: 501, max: 600, color: '#fbbf24' },
+  { key: 'improveplus', label: '提高+', min: 601, max: 700, color: '#f59e0b' },
+  { key: 'provinceminus', label: '省选-', min: 701, max: 800, color: '#fb923c' },
+  { key: 'province', label: '省选', min: 801, max: 850, color: '#f97316' },
+  { key: 'provinceplus', label: '省选+', min: 851, max: 900, color: '#ef4444' },
+  { key: 'noi', label: 'NOI', min: 901, max: 950, color: '#dc2626' },
+  { key: 'noiplus', label: 'NOI+', min: 951, max: 1000, color: '#a855f7' },
 ];
 
-export const DIFF_LABEL: Record<Difficulty, string> = {
-  intro: '入门',
-  pminus: '普及-',
-  popular: '普及',
-  popularplus: '普及+/提高-',
-  improve: '提高',
-  improveplus: '提高+/省选-',
-  province: '省选',
-};
+/** 分数 → 档位（自动夹在 0~1000） */
+export function diffBandOf(score: number): DiffBand {
+  const s = Math.max(0, Math.min(1000, Math.round(Number(score) || 0)));
+  for (const b of DIFF_BANDS) {
+    if (s >= b.min && s <= b.max) return b;
+  }
+  return DIFF_BANDS[0];
+}
 
-/** 难度配色：从绿到红 */
-export const DIFF_COLOR: Record<Difficulty, string> = {
-  intro: '#22c55e',
-  pminus: '#4ade80',
-  popular: '#22d3ee',
-  popularplus: '#38bdf8',
-  improve: '#fbbf24',
-  improveplus: '#fb923c',
-  province: '#ef4444',
-};
+/** 分数 → 标签文字 */
+export function diffLabelOf(score: number): string {
+  return diffBandOf(score).label;
+}
+
+/** 分数 → 颜色 */
+export function diffColorOf(score: number): string {
+  return diffBandOf(score).color;
+}
+
+/** 兼容旧引用：分数区间列表 */
+export const DIFFICULTIES = DIFF_BANDS.map((b) => ({
+  key: b.key,
+  label: b.label,
+  min: b.min,
+  max: b.max,
+  color: b.color,
+}));
+
+/** 兼容旧引用：按 key 取标签 */
+export const DIFF_LABEL: Record<string, string> = Object.fromEntries(
+  DIFF_BANDS.map((b) => [b.key, b.label]),
+);
+
+/** 兼容旧引用：按 key 取颜色 */
+export const DIFF_COLOR: Record<string, string> = Object.fromEntries(
+  DIFF_BANDS.map((b) => [b.key, b.color]),
+);

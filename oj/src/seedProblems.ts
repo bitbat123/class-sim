@@ -7,7 +7,8 @@ export interface SeedSample { input: string; output: string; note?: string; }
 export interface SeedProblem {
   slug: string;
   title: string;
-  difficulty: 'intro' | 'pminus' | 'popular' | 'popularplus' | 'improve' | 'improveplus' | 'province';
+  /** 难度分 0~1000 */
+  difficulty: number;
   statement: string;
   inputFormat: string;
   outputFormat: string;
@@ -24,7 +25,7 @@ export const SEED_PROBLEMS: SeedProblem[] = [
   {
     slug: 'a-plus-b',
     title: 'A + B Problem',
-    difficulty: 'intro',
+    difficulty: 30,
     statement: '读入两个整数 A 和 B，输出它们的和。\n\n这是最基础的输入输出练习，用来确认你的环境配置正确。',
     inputFormat: '一行，两个整数 A 和 B，用空格隔开。−10^9 ≤ A, B ≤ 10^9',
     outputFormat: '一行，一个整数，表示 A + B。',
@@ -58,7 +59,7 @@ export const SEED_PROBLEMS: SeedProblem[] = [
   {
     slug: 'max-of-three',
     title: '三个数的最大值',
-    difficulty: 'intro',
+    difficulty: 40,
     statement: '输入三个整数，输出其中最大的那个。\n\n如果最大值出现多次，输出一次即可。',
     inputFormat: '一行，三个整数 a, b, c，用空格隔开。绝对值不超过 10^9。',
     outputFormat: '一行，一个整数，表示三者中的最大值。',
@@ -91,7 +92,7 @@ export const SEED_PROBLEMS: SeedProblem[] = [
   {
     slug: 'sum-1-to-n',
     title: '1 到 N 的求和',
-    difficulty: 'intro',
+    difficulty: 60,
     statement: '给定正整数 N，计算 1 + 2 + 3 + ... + N 的结果。\n\nN 可能很大，注意数据范围。',
     inputFormat: '一行，一个正整数 N（1 ≤ N ≤ 10^9）。',
     outputFormat: '一行，一个整数，表示从 1 到 N 的和。',
@@ -124,7 +125,7 @@ export const SEED_PROBLEMS: SeedProblem[] = [
   {
     slug: 'even-count',
     title: '统计偶数',
-    difficulty: 'intro',
+    difficulty: 70,
     statement: '给定 N 个整数，统计其中偶数的个数。\n\n注意：0 是偶数，负偶数也是偶数（如 −4）。',
     inputFormat: '第一行一个整数 N（1 ≤ N ≤ 1000）。\n第二行 N 个整数，用空格隔开，绝对值不超过 10^9。',
     outputFormat: '一行，一个整数，表示偶数的个数。',
@@ -157,7 +158,7 @@ export const SEED_PROBLEMS: SeedProblem[] = [
   {
     slug: 'reverse-number',
     title: '数字反转',
-    difficulty: 'intro',
+    difficulty: 80,
     statement: '给定一个非负整数 N，把它倒过来输出。\n\n比如 1230 倒过来是 0321，输出时要去掉前导零，也就是输出 321。如果 N 是 0，输出 0。',
     inputFormat: '一行，一个非负整数 N（0 ≤ N ≤ 10^9）。',
     outputFormat: '一行，一个整数，表示反转后的结果（去掉前导零）。',
@@ -191,7 +192,7 @@ export const SEED_PROBLEMS: SeedProblem[] = [
   {
     slug: 'bmi-judge',
     title: 'BMI 判断',
-    difficulty: 'intro',
+    difficulty: 90,
     statement: `BMI 是常用的衡量人体胖瘦程度的指标，公式为：
 
 $$BMI = \\frac{m}{h^2}$$
@@ -239,7 +240,7 @@ $$BMI = \\frac{m}{h^2}$$
   {
     slug: 'array-sum',
     title: '数组求和与最大值',
-    difficulty: 'intro',
+    difficulty: 110,
     statement: '给定 N 个整数，求它们的和，以及其中的最大值。',
     inputFormat: '第一行一个整数 N（1 ≤ N ≤ 10^5）。\n第二行 N 个整数，绝对值不超过 10^9。',
     outputFormat: '一行两个整数，用空格隔开：先输出总和，再输出最大值。',
@@ -272,7 +273,7 @@ $$BMI = \\frac{m}{h^2}$$
   {
     slug: 'prime-check',
     title: '判断素数',
-    difficulty: 'popular',
+    difficulty: 230,
     statement: '给定一个正整数 N，判断它是不是素数。\n\n素数是大于 1 且只能被 1 和自身整除的整数。1 不是素数。',
     inputFormat: '一行，一个正整数 N（1 ≤ N ≤ 10^12）。',
     outputFormat: '如果 N 是素数，输出 `Yes`；否则输出 `No`。',
@@ -307,7 +308,7 @@ $$BMI = \\frac{m}{h^2}$$
   {
     slug: 'gcd-lcm',
     title: '最大公约数与最小公倍数',
-    difficulty: 'popular',
+    difficulty: 260,
     statement: '给定两个正整数 a 和 b，输出它们的最大公约数（gcd）和最小公倍数（lcm）。',
     inputFormat: '一行，两个正整数 a 和 b（1 ≤ a, b ≤ 10^9）。',
     outputFormat: '一行两个整数，用空格隔开：先输出 gcd，再输出 lcm。',
@@ -341,7 +342,7 @@ $$BMI = \\frac{m}{h^2}$$
   {
     slug: 'max-subarray',
     title: '最大子段和',
-    difficulty: 'popular',
+    difficulty: 330,
     statement: '给定 N 个整数组成的序列，找出一个连续子段，使它的和最大。输出这个最大的和。\n\n子段至少要包含一个元素。',
     inputFormat: '第一行一个整数 N（1 ≤ N ≤ 10^5）。\n第二行 N 个整数，绝对值不超过 10^4。',
     outputFormat: '一行，一个整数，表示最大子段和。',
@@ -375,7 +376,7 @@ $$BMI = \\frac{m}{h^2}$$
   {
     slug: 'binary-search',
     title: '二分查找',
-    difficulty: 'popular',
+    difficulty: 350,
     statement: '给定一个严格递增的整数序列，以及 Q 次询问。每次询问一个数 x，输出 x 在序列中第一次出现的下标（下标从 1 开始）；如果不存在，输出 −1。',
     inputFormat: '第一行两个整数 N 和 Q（1 ≤ N, Q ≤ 10^5）。\n第二行 N 个严格递增的整数，绝对值不超过 10^9。\n接下来 Q 行，每行一个整数 x，表示一次询问。',
     outputFormat: '对每次询问输出一行，表示答案。',
@@ -407,7 +408,7 @@ $$BMI = \\frac{m}{h^2}$$
   {
     slug: 'sort-query',
     title: '排序与去重',
-    difficulty: 'improve',
+    difficulty: 520,
     statement: '给定 N 个整数，先把它们从小到大排序，然后去掉重复的元素，输出剩下的序列。',
     inputFormat: '第一行一个整数 N（1 ≤ N ≤ 10^5）。\n第二行 N 个整数，绝对值不超过 10^9。',
     outputFormat: '第一行输出不重复元素的个数 K。\n第二行输出 K 个整数，从小到大排列，用空格隔开。',
