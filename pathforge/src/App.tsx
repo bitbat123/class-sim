@@ -1,10 +1,12 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import GameCanvas from './components/GameCanvas';
 import BuildPanel from './components/BuildPanel';
 import HUD from './components/HUD';
 import WavePreview from './components/WavePreview';
 import LevelSelect from './components/LevelSelect';
 import { useGame } from './store/gameStore';
+import MultiplayerPanel from './components/MultiplayerPanel';
+import { callApi, currentUser } from './cloud';
 
 export default function App() {
   const shakeAt = useGame((s) => s.shakeAt);
@@ -12,6 +14,8 @@ export default function App() {
   const setBuildMode = useGame((s) => s.setBuildMode);
   const togglePause = useGame((s) => s.togglePause);
   const cycleSpeed = useGame((s) => s.cycleSpeed);
+  const [mp, setMp] = useState(false);
+  const me = currentUser();
 
   const onCellClick = useCallback((x: number, y: number) => clickCell(x, y), [clickCell]);
   const onCancel = useCallback(() => setBuildMode({ kind: 'none' }), [setBuildMode]);
@@ -54,7 +58,10 @@ export default function App() {
             <small>改路塔防 · 塔防 + 迷宫建造 + 实时寻路</small>
           </div>
         </div>
-        <a className="home-link" href="/">← 主页</a>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <button className="home-link" onClick={() => setMp(true)} style={{ cursor: 'pointer', background: 'transparent', border: '1px solid rgba(148,163,184,.3)', borderRadius: 8, padding: '5px 12px', color: '#cbd5e1', font: 'inherit', fontSize: 12.5 }}>🌐 联机</button>
+          <a className="home-link" href="/">← 主页</a>
+        </div>
       </header>
 
       <HUD />
@@ -72,6 +79,8 @@ export default function App() {
       </footer>
 
       <LevelSelect />
+
+      {mp && <MultiplayerPanel api={callApi} me={me} onClose={() => setMp(false)} />}
     </div>
   );
 }
