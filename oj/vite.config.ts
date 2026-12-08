@@ -7,10 +7,23 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 5260 },
   build: {
-    // 不拆分 CloudBase SDK。
-    // GitHub Pages 的 CDN 在国内经常限速到几 KB/s，
-    // 拆成 940KB 的独立 chunk 后动态 import 极容易加载失败（模块加载失败）。
-    // 合进主包只需要一次请求，成功率高得多。
-    chunkSizeWarningLimit: 2000,
+    // GitHub Pages 的 CDN 在国内会被限速到几 KB/s。
+    // 单个 1.5MB 文件要拉十几分钟 → 页面打不开。
+    // 拆成多个小 chunk：浏览器可以**并行**下载，总耗时大幅缩短。
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('@cloudbase')) return 'cloudbase';
+          if (id.includes('katex')) return 'katex';
+          if (id.includes('highlight.js')) return 'hljs';
+          if (id.includes('react-dom') || id.includes('node_modules/react/') || id.includes('scheduler')) {
+            return 'react';
+          }
+          return 'vendor';
+        },
+      },
+    },
+    chunkSizeWarningLimit: 1200,
   },
 });

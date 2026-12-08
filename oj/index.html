@@ -5,9 +5,100 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>中预三班 · 信息学 OJ</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <style>
+      /* 首屏加载提示：CDN 慢时不让用户看到白屏 */
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        background: radial-gradient(900px 480px at 20% 10%, #132030, #080f16 70%);
+        color: #e6f4ea;
+        font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+        z-index: 9999;
+      }
+      #boot .logo {
+        width: 56px; height: 56px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 28px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, rgba(163,230,53,.22), rgba(34,211,238,.14));
+        border: 1px solid rgba(163,230,53,.35);
+      }
+      #boot h1 { margin: 0; font-size: 17px; letter-spacing: .5px; font-weight: 700; }
+      #boot .sub { font-size: 11px; letter-spacing: 1.4px; color: #8fa8b8; text-transform: uppercase; }
+      #boot .bar {
+        width: 200px; height: 3px; border-radius: 2px;
+        background: rgba(148,163,184,.2); overflow: hidden;
+      }
+      #boot .bar > i {
+        display: block; height: 100%; width: 35%;
+        border-radius: 2px;
+        background: linear-gradient(90deg, #a3e635, #22d3ee);
+        animation: slide 1.15s ease-in-out infinite;
+      }
+      @keyframes slide {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(320%); }
+      }
+      #boot .msg { font-size: 12px; color: #8fa8b8; min-height: 18px; text-align: center; padding: 0 20px; }
+      #boot .retry {
+        display: none;
+        background: linear-gradient(135deg, #a3e635, #22d3ee);
+        border: 0; color: #04141a; font-weight: 700;
+        padding: 9px 22px; border-radius: 9px; font-size: 13px;
+        cursor: pointer; font-family: inherit;
+      }
+      #boot.slow .retry { display: block; }
+      #boot.slow .msg { color: #fbbf24; }
+    </style>
   </head>
   <body>
+    <div id="boot">
+      <div class="logo">⚖️</div>
+      <div style="text-align:center">
+        <h1>信息学 OJ</h1>
+        <div class="sub">Core Online Judge</div>
+      </div>
+      <div class="bar"><i></i></div>
+      <div class="msg" id="boot-msg">正在加载…</div>
+      <button class="retry" onclick="location.reload()">重新加载</button>
+    </div>
+
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+
+    <script>
+      // 加载超过 15 秒给出提示；超过 40 秒显示重试按钮
+      (function () {
+        var boot = document.getElementById('boot');
+        var msg = document.getElementById('boot-msg');
+        var t1 = setTimeout(function () {
+          if (!boot) return;
+          msg.textContent = '网络较慢，仍在加载…（首次访问需要下载资源，之后会缓存）';
+        }, 15000);
+        var t2 = setTimeout(function () {
+          if (!boot) return;
+          boot.classList.add('slow');
+          msg.textContent = '加载超时。可能是网络较慢，请点下方按钮重试。';
+        }, 40000);
+
+        // 注册 Service Worker：装好一次之后，后续访问直接读本地缓存，秒开
+        if ('serviceWorker' in navigator) {
+          window.addEventListener('load', function () {
+            navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+          });
+        }
+
+        window.__ojBootDone = function () {
+          clearTimeout(t1);
+          clearTimeout(t2);
+          if (boot && boot.parentNode) boot.parentNode.removeChild(boot);
+        };
+      })();
+    </script>
   </body>
 </html>
