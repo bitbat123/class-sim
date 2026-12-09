@@ -58,9 +58,10 @@ export default function ProblemEditor({
 
   // ---- 自动生成 ----
   const [genRef, setGenRef] = useState('');
-  const [genVars, setGenVars] = useState<string[]>([]);
-  const [genVarNames, setGenVarNames] = useState('');
+  const [genSpec, setGenSpec] = useState('n');
   const [varRanges, setVarRanges] = useState<Record<string, { min: string; max: string }>>({});
+  const [valMin, setValMin] = useState('1');
+  const [valMax, setValMax] = useState('100');
   const [genCount, setGenCount] = useState(10);
   const [generating, setGenerating] = useState(false);
 
@@ -91,44 +92,64 @@ export default function ProblemEditor({
   };
   const delSample = (i: number) => set({ samples: form.samples.filter((_, k) => k !== i) });
 
+
   // ---------------- 自动生成 ----------------
+  /** 本地解析「输入结构」文本，取出变量 */
+  const parsedSpec = useMemo(() => {
+    const counts = new Set<string>();
+    const scalars = new Set<string>();
+    const datas: string[] = [];
+    for (const line of genSpec.split('\n')) {
+      for (const tok of line.trim().split(/[\s,]+/).filter(Boolean)) {
+        const m = tok.match(/^([A-Za-z_][A-Za-z0-9_]*)((?:\[[^\]]+\])*)$/);
+        if (!m) continue;
+        const dims = (m[2].match(/\[([^\]]+)\]/g) || []).map((s) => s.slice(1, -1));
+        if (!dims.length) { scalars.add(m[1]); continue; }
+        datas.push(m[1]);
+        for (const d of dims) if (!/^\d+$/.test(d)) counts.add(d);
+      }
+    }
+    return { counts: [...counts], scalars: [...scalars], datas };
+  }, [genSpec]);
+
+  /** 需要显示范围卡片的变量：计数变量 + 标量 */
+  const rangeVars = useMemo(
+    () => [...new Set([...parsedSpec.counts, ...parsedSpec.scalars])],
+    [parsedSpec],
+  );
+
   const inferVars = async () => {
     if (!genRef.trim()) { say('err', '先填参考解法代码'); return; }
     const r = await callOj('ojInferVars', { code: genRef });
-    if (r.ok && r.vars?.length) {
-      setGenVars(r.vars);
-      setGenVarNames(r.vars.join(' '));
+    if (r.ok && r.specText) {
+      setGenSpec(r.specText);
       const init: Record<string, { min: string; max: string }> = {};
-      for (const v of r.vars) init[v] = { min: '1', max: v === 'n' ? '10' : '100' };
+      for (const v of (r.vars || [])) {
+        init[v] = { min: '1', max: /^(n|m|k|t|q|len|size|cnt)$/i.test(v) ? '10' : '100' };
+      }
       setVarRanges(init);
-      say('ok', `识别到 ${r.vars.length} 个变量`);
+      say('ok', `识别到 ${(r.vars || []).length} 个输入项，可手动调整`);
     } else {
-      say('err', '没能识别出输入变量，请手动填写');
+      say('err', '没能识别出输入结构，请在「输入结构」里手动写');
     }
   };
 
   const doAutoGen = async () => {
     if (!genRef.trim()) { say('err', '请填写参考解法'); return; }
+    if (!genSpec.trim()) { say('err', '请填写「输入结构」'); return; }
     setGenerating(true);
-    // 把每个变量的范围打包进 spec
     const ranges: Record<string, { min: number; max: number }> = {};
-    for (const v of genVars) {
+    for (const v of rangeVars) {
       const r = varRanges[v];
-      ranges[v] = {
-        min: Number(r?.min) || 1,
-        max: Number(r?.max) || 100,
-      };
+      ranges[v] = { min: Number(r?.min) || 1, max: Number(r?.max) || 10 };
     }
-    const nRange = varRanges['n'] || { min: '1', max: '10' };
     const r = await callOj('ojGenerateTests', {
       reference: genRef,
       language: 'cpp',
       spec: {
-        vars: genVars,
+        specText: genSpec,
         varRanges: ranges,
-        nMin: Number(nRange.min) || 1,
-        nMax: Number(nRange.max) || 10,
-        value: { min: 1, max: 100 },
+        value: { min: Number(valMin) || 1, max: Number(valMax) || 100 },
       },
       count: genCount,
       timeLimit: form.timeLimit,
@@ -462,55 +483,85 @@ export default function ProblemEditor({
                 spellCheck={false}
                 style={{ ...inp(theme), height: 96, resize: 'vertical', fontFamily: "'JetBrains Mono',Consolas,monospace", fontSize: 11.5 }} />
             </Field>
+            <Field label="输入结构（每行 = 输出的一行）" theme={theme}>
+              <textarea value={genSpec} onChange={(e) => setGenSpec(e.target.value)}
+                placeholder={'n\narr[n]\nmat[m][n]'}
+                spellCheck={false}
+                style={{ ...inp(theme), height: 92, resize: 'vertical', fontFamily: "'JetBrains Mono',Consolas,monospace", fontSize: 12, lineHeight: 1.7 }} />
+            </Field>
+            <div style={{ fontSize: 11, color: theme.muted, marginTop: 6, lineHeight: 1.9 }}>
+              写法：<code style={{ color: theme.accent2 }}>n</code> 一个整数　
+              <code style={{ color: theme.accent2 }}>n m</code> 同一行两个　
+              <code style={{ color: theme.accent2 }}>a[n]</code> 一行 n 个数　
+              <code style={{ color: theme.accent2 }}>g[m][n]</code> m 行每行 n 个数
+            </div>
+
             <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-              <div style={{ flex: 1, minWidth: 200 }}>
-                <Field label="输入变量（空格分隔，用 \n 表示换行）" theme={theme}>
-                  <input value={genVarNames}
-                    onChange={(e) => {
-                      setGenVarNames(e.target.value);
-                      const vs = e.target.value.replace(/\\n/g, ' ').split(/\s+/).filter(Boolean);
-                      setGenVars(vs);
-                    }}
-                    placeholder="如：n m k"
-                    style={{ ...inp(theme), fontFamily: "'JetBrains Mono',Consolas,monospace" }} />
-                </Field>
-              </div>
-              <button onClick={inferVars} style={mini(theme)}>识别</button>
-              <Field label="数量" theme={theme}>
+              <button onClick={inferVars} style={mini(theme)}>从代码识别</button>
+              <div style={{ flex: 1 }} />
+              <Field label="生成数量" theme={theme}>
                 <input type="number" value={genCount} min={1} max={99}
                   onChange={(e) => setGenCount(Number(e.target.value))}
                   style={{ ...inp(theme), width: 80 }} />
               </Field>
             </div>
 
-            {/* 每个变量单独的范围 */}
-            {genVars.length > 0 && (
-              <div style={{ marginTop: 10 }}>
+            {/* 计数变量 / 标量的范围 */}
+            {rangeVars.length > 0 && (
+              <div style={{ marginTop: 12 }}>
                 <div style={{ fontSize: 11, color: theme.muted, marginBottom: 6 }}>
-                  每个变量的取值范围
+                  各变量的取值范围
+                  {parsedSpec.counts.length > 0 && (
+                    <span style={{ color: theme.accent2 }}>
+                      　（带 [n] 的是数据规模，建议小一点）
+                    </span>
+                  )}
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 8 }}>
-                  {genVars.map((v) => (
-                    <div key={v} style={{
-                      border: `1px solid ${theme.border}`, borderRadius: 8, padding: 8,
-                      background: `${theme.accent}06`,
-                    }}>
-                      <div style={{
-                        fontSize: 11.5, color: theme.accent2, marginBottom: 5,
-                        fontFamily: "'JetBrains Mono',Consolas,monospace",
-                      }}>{v}</div>
-                      <div style={{ display: 'flex', gap: 4 }}>
-                        <input type="number" value={varRanges[v]?.min ?? '1'}
-                          onChange={(e) => setVarRanges({ ...varRanges, [v]: { ...(varRanges[v] || { min: '1', max: '100' }), min: e.target.value } })}
-                          placeholder="最小"
-                          style={{ ...inp(theme), minWidth: 0, fontSize: 11.5 }} />
-                        <input type="number" value={varRanges[v]?.max ?? '100'}
-                          onChange={(e) => setVarRanges({ ...varRanges, [v]: { ...(varRanges[v] || { min: '1', max: '100' }), max: e.target.value } })}
-                          placeholder="最大"
-                          style={{ ...inp(theme), minWidth: 0, fontSize: 11.5 }} />
+                  {rangeVars.map((v) => {
+                    const isCount = parsedSpec.counts.includes(v);
+                    const def = isCount ? { min: '1', max: '10' } : { min: '1', max: '100' };
+                    const cur = varRanges[v] || def;
+                    return (
+                      <div key={v} style={{
+                        border: `1px solid ${theme.border}`, borderRadius: 8, padding: 8,
+                        background: `${theme.accent}06`,
+                      }}>
+                        <div style={{
+                          fontSize: 11.5, color: isCount ? theme.accent2 : theme.accent,
+                          marginBottom: 5, fontFamily: "'JetBrains Mono',Consolas,monospace",
+                        }}>
+                          {v}{isCount ? ' · 规模' : ''}
+                        </div>
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          <input type="number" value={cur.min}
+                            onChange={(e) => setVarRanges({ ...varRanges, [v]: { ...cur, min: e.target.value } })}
+                            placeholder="最小"
+                            style={{ ...inp(theme), minWidth: 0, fontSize: 11.5 }} />
+                          <input type="number" value={cur.max}
+                            onChange={(e) => setVarRanges({ ...varRanges, [v]: { ...cur, max: e.target.value } })}
+                            placeholder="最大"
+                            style={{ ...inp(theme), minWidth: 0, fontSize: 11.5 }} />
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 元素取值范围（数组/矩阵里的数） */}
+            {parsedSpec.datas.length > 0 && (
+              <div style={{ marginTop: 12 }}>
+                <div style={{ fontSize: 11, color: theme.muted, marginBottom: 6 }}>
+                  元素取值范围（{parsedSpec.datas.join('、')} 里的数）
+                </div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', maxWidth: 280 }}>
+                  <input type="number" value={valMin} onChange={(e) => setValMin(e.target.value)}
+                    placeholder="最小" style={{ ...inp(theme), minWidth: 0, fontSize: 11.5 }} />
+                  <span style={{ color: theme.muted, fontSize: 11 }}>~</span>
+                  <input type="number" value={valMax} onChange={(e) => setValMax(e.target.value)}
+                    placeholder="最大" style={{ ...inp(theme), minWidth: 0, fontSize: 11.5 }} />
                 </div>
               </div>
             )}
