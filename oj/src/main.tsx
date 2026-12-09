@@ -23,9 +23,11 @@ document.head.appendChild(style);
 // 不用 StrictMode：避免 effect 跑两遍
 ReactDOM.createRoot(document.getElementById('root')!).render(<App />);
 
-// 首帧渲染后移除加载屏
-requestAnimationFrame(() => {
-  requestAnimationFrame(() => {
-    (window as any).__ojBootDone?.();
-  });
-});
+// 移除首屏加载屏：直接删节点，不依赖全局函数，双保险
+function removeBoot() {
+  const el = document.getElementById('boot');
+  if (el && el.parentNode) el.parentNode.removeChild(el);
+}
+requestAnimationFrame(() => requestAnimationFrame(removeBoot));
+setTimeout(removeBoot, 800);
+setTimeout(removeBoot, 3000);

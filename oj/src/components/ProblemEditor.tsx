@@ -78,6 +78,7 @@ export default function ProblemEditor({
 
   // ---- SPJ ----
   const [spjRunning, setSpjRunning] = useState(false);
+  const [delConfirm, setDelConfirm] = useState(false);
 
   const testCount = form.tests.length;
 
@@ -679,9 +680,23 @@ export default function ProblemEditor({
           {saving ? '保存中…' : '保存'}
         </button>
         {form.slug && canDelete && onDelete && (
-          <button onClick={onDelete} style={{ ...btn(theme), color: '#fca5a5', borderColor: 'rgba(239,68,68,0.4)' }}>
-            删除题目
-          </button>
+          delConfirm ? (
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12, color: '#fca5a5' }}>确定删除 {form.code}？</span>
+              <button
+                onClick={() => { setDelConfirm(false); onDelete(); }}
+                style={{ ...btn(theme), color: '#fecaca', borderColor: '#ef4444', background: 'rgba(239,68,68,0.18)' }}
+              >确认删除</button>
+              <button onClick={() => setDelConfirm(false)} style={btn(theme)}>取消</button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setDelConfirm(true)}
+              style={{ ...btn(theme), color: '#fca5a5', borderColor: 'rgba(239,68,68,0.4)' }}
+            >
+              删除题目
+            </button>
+          )
         )}
       </div>
     </div>

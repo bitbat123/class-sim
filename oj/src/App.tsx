@@ -1654,7 +1654,7 @@ function AdminPanel() {
 
   const del = async () => {
     if (!form?.slug) return;
-    if (!confirm(`确定删除题目 ${form.code}？\n\n删除后无法恢复。`)) return;
+    // 二次确认由编辑器里的内联按钮完成，这里不再弹 window.confirm
     const r = await callOj('ojProblemDelete', { slug: form.slug });
     if (r.ok) { say2('ok', '已删除'); setForm(null); load(); }
     else say2('err', r.message || '删除失败');
