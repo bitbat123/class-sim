@@ -30,6 +30,8 @@ export default function App() {
   const [booting, setBooting] = useState(true);
 
 
+
+
   // 恢复会话
 
   useEffect(() => {
@@ -1438,7 +1440,17 @@ function ContestList() {
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ slug: '', title: '', startsAt: '', endsAt: '', problems: '' });
 
-  const load = () => callOj('ojContests', {}).then((r) => { if (r.ok) setList(r.list || []); });
+  const [err, setErr] = useState('');
+  // 首次调用可能撞上共享登录还没就绪，失败时重试一次并报错，避免静默显示为空
+  const load = async (retry = true) => {
+    const r = await callOj('ojContests', {});
+    if (r.ok) { setList(r.list || []); setErr(''); return; }
+    if (retry) {
+      setTimeout(() => load(false), 1500);
+      return;
+    }
+    setErr(r.message || '比赛列表加载失败');
+  };
   useEffect(() => { load(); }, []);
 
   const create = async () => {
@@ -1456,6 +1468,14 @@ function ContestList() {
   return (
     <div>
       <SectionTitle title="比赛" sub={list.length ? `${list.length} 场` : '还没有比赛'} />
+      {err && (
+        <div style={{
+          marginBottom: 12, padding: '8px 12px', borderRadius: 8, fontSize: 12,
+          background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.35)', color: '#fca5a5',
+        }}>
+          加载失败：{err}
+        </div>
+      )}
       {isAdmin && (
         <div style={{ marginBottom: 14 }}>
           <button onClick={() => setCreating((c) => !c)} style={btnPrimary(theme)}>
@@ -1607,6 +1627,7 @@ function AdminPanel() {
       visible: p.visible !== false,
       spjSource: p.spjSource || '',
       spjLanguage: p.spjLanguage || 'cpp',
+      problemType: p.problemType === 'contest' ? 'contest' : 'normal',
     });
   };
 
@@ -1616,7 +1637,7 @@ function AdminPanel() {
       statement: '', inputFormat: '', outputFormat: '', hint: '',
       tags: [], samples: [], tests: [],
       timeLimit: 1000, memoryLimit: 131072, visible: true,
-      spjSource: '', spjLanguage: 'cpp',
+      spjSource: '', spjLanguage: 'cpp', problemType: 'normal',
     });
   };
 
@@ -1640,6 +1661,7 @@ function AdminPanel() {
         visible: form.visible,
         spjSource: form.spjSource || '',
         spjLanguage: form.spjLanguage || 'cpp',
+        problemType: form.problemType || 'normal',
       },
     });
     setSaving(false);

@@ -26,6 +26,8 @@ export interface ProblemForm {
   visible: boolean;
   spjSource: string;
   spjLanguage: string;
+  /** normal = 普通题；contest = 比赛赛题 */
+  problemType: 'normal' | 'contest';
 }
 
 interface Props {
@@ -339,6 +341,37 @@ export default function ProblemEditor({
           <input type="number" value={form.memoryLimit}
             onChange={(e) => set({ memoryLimit: Number(e.target.value) })} style={inp(theme)} />
         </Field>
+      </div>
+
+      {/* 题目类型 */}
+      <div style={{ marginTop: 10 }}>
+        <div style={{ fontSize: 11, color: theme.muted, marginBottom: 5 }}>题目类型</div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {([
+            { k: 'normal' as const, label: '普通题', desc: '直接进题单，所有人都能看到' },
+            { k: 'contest' as const, label: '比赛赛题', desc: '只进赛题池，不进题单，仅超管可见' },
+          ]).map((o) => {
+            const on = (form.problemType || 'normal') === o.k;
+            return (
+              <button
+                key={o.k}
+                onClick={() => set({ problemType: o.k })}
+                style={{
+                  flex: 1, textAlign: 'left', cursor: 'pointer', font: 'inherit',
+                  background: on ? `${theme.accent}1e` : 'transparent',
+                  border: `1px solid ${on ? theme.accent : theme.border}`,
+                  borderRadius: 9, padding: '8px 11px',
+                  color: on ? theme.accent : theme.text,
+                }}
+              >
+                <div style={{ fontSize: 12.5, fontWeight: 600 }}>
+                  {on ? '● ' : '○ '}{o.label}
+                </div>
+                <div style={{ fontSize: 10.5, color: theme.muted, marginTop: 2 }}>{o.desc}</div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div style={{ marginTop: 8 }}>
