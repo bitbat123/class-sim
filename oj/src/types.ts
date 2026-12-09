@@ -96,12 +96,24 @@ export interface Comment {
   createdAt: number;
 }
 
+export interface ContestProblemRef {
+  slug: string;
+  /** A / B / C … */
+  label: string;
+  title: string;
+  code: string;
+  difficulty: number;
+  difficultyLabel: string;
+}
+
 export interface Contest {
   slug: string;
   title: string;
   startsAt: number;
   endsAt: number;
   problems: string[];
+  /** 带标题的题目列表（后端补充） */
+  problemList?: ContestProblemRef[];
   status: 'upcoming' | 'running' | 'ended';
 }
 

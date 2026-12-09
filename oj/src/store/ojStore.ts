@@ -7,7 +7,7 @@ import {
 
 export type Route =
   | { name: 'list' }
-  | { name: 'problem'; slug: string }
+  | { name: 'problem'; slug: string; contest?: string }
   | { name: 'submissions' }
   | { name: 'ranking' }
   | { name: 'contests' }

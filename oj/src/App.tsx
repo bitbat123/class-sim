@@ -415,7 +415,7 @@ function Router() {
   const { route } = useOj();
   switch (route.name) {
     case 'list': return <ProblemList />;
-    case 'problem': return <ProblemView slug={route.slug} />;
+    case 'problem': return <ProblemView slug={route.slug} contest={route.contest} />;
     case 'submissions': return <MySubmissions />;
     case 'ranking': return <Ranking />;
     case 'contests': return <ContestList />;
@@ -733,7 +733,7 @@ function ProblemList() {
 }
 
 // ---------------- 题目详情 ----------------
-function ProblemView({ slug }: { slug: string }) {
+function ProblemView({ slug, contest: contestSlug }: { slug: string; contest?: string }) {
   const { theme, me, go } = useOj();
   const [problem, setProblem] = useState<Problem | null>(null);
   const [langs, setLangs] = useState<Language[]>([]);
@@ -747,12 +747,22 @@ function ProblemView({ slug }: { slug: string }) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newSolution, setNewSolution] = useState('');
   const [newComment, setNewComment] = useState('');
+  const [contest, setContest] = useState<Contest | null>(null);
 
   // ---- 自测面板 ----
   const [showSelfTest, setShowSelfTest] = useState(false);
   const [testInput, setTestInput] = useState('');
   const [testRunning, setTestRunning] = useState(false);
   const [testResult, setTestResult] = useState<any>(null);
+
+  // 如果是从比赛进来的，加载比赛信息用于题目切换
+  useEffect(() => {
+    if (!contestSlug) { setContest(null); return; }
+    (async () => {
+      const r = await callOj('ojContests', {});
+      if (r.ok) setContest((r.list || []).find((c: Contest) => c.slug === contestSlug) || null);
+    })();
+  }, [contestSlug]);
 
   useEffect(() => {
     (async () => {
@@ -853,10 +863,54 @@ function ProblemView({ slug }: { slug: string }) {
 
   return (
     <div>
-      <button onClick={() => go({ name: 'list' })} style={{
-        background: 'transparent', border: 0, color: theme.muted,
-        fontSize: 13, cursor: 'pointer', marginBottom: 12, padding: 0, font: 'inherit',
-      }}>← 返回题库</button>
+      <button
+        onClick={() => go(contestSlug ? { name: 'contest', slug: contestSlug } : { name: 'list' })}
+        style={{
+          background: 'transparent', border: 0, color: theme.muted,
+          fontSize: 13, cursor: 'pointer', marginBottom: 12, padding: 0, font: 'inherit',
+        }}
+      >{contestSlug ? '← 返回比赛' : '← 返回题库'}</button>
+
+      {/* 比赛内：直接切换题目，不用回首页 */}
+      {contest && contest.problemList && contest.problemList.length > 1 && (
+        <div style={{
+          ...panelStyle(theme),
+          marginBottom: 14, padding: '9px 12px',
+          display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+        }}>
+          <span style={{ fontSize: 11.5, color: theme.muted, marginRight: 2 }}>
+            {contest.title}
+          </span>
+          {contest.problemList.map((cp) => {
+            const on = cp.slug === slug;
+            return (
+              <button
+                key={cp.slug}
+                onClick={() => { if (!on) go({ name: 'problem', slug: cp.slug, contest: contestSlug }); }}
+                title={cp.title}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 5,
+                  padding: '5px 11px', borderRadius: 8, cursor: on ? 'default' : 'pointer',
+                  font: 'inherit', fontSize: 12.5,
+                  background: on ? `${theme.accent}22` : 'transparent',
+                  border: `1px solid ${on ? theme.accent : theme.border}`,
+                  color: on ? theme.accent : theme.text,
+                  fontWeight: on ? 700 : 400,
+                }}
+              >
+                <span style={{ color: on ? theme.accent : theme.muted }}>{cp.label}</span>
+                <span style={{
+                  maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                }}>{cp.title}</span>
+              </button>
+            );
+          })}
+          <div style={{ flex: 1 }} />
+          <span style={{ fontSize: 10.5, color: theme.muted }}>
+            {contest.problemList.findIndex((x) => x.slug === slug) + 1} / {contest.problemList.length}
+          </span>
+        </div>
+      )}
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 15, fontWeight: 700, color: theme.accent, letterSpacing: 0.4 }}>{problem.code || ''}</span>
@@ -1446,7 +1500,7 @@ function ContestList() {
     const r = await callOj('ojContests', {});
     if (r.ok) { setList(r.list || []); setErr(''); return; }
     if (retry) {
-      setTimeout(() => load(false), 1500);
+      setTimeout(() => load(false), 2500);
       return;
     }
     setErr(r.message || '比赛列表加载失败');
@@ -1551,11 +1605,31 @@ function ContestView({ slug }: { slug: string }) {
         <div style={panelStyle(theme)}>
           <h3 style={{ fontSize: 14, margin: '0 0 10px', color: theme.muted }}>题目</h3>
           {contest.problems.length === 0 ? <div style={{ color: theme.muted, fontSize: 13 }}>没有题目</div> : (
-            contest.problems.map((p, i) => (
-              <div key={p} onClick={() => go({ name: 'problem', slug: p })} style={{
-                padding: '9px 0', borderBottom: `1px solid ${theme.border}`,
-                cursor: 'pointer', fontSize: 13.5,
-              }}>{String.fromCharCode(65 + i)}. {p}</div>
+            (contest.problemList || contest.problems.map((p, i) => ({
+              slug: p, label: String.fromCharCode(65 + i), title: p, code: '', difficulty: 0, difficultyLabel: '',
+            }))).map((cp) => (
+              <div
+                key={cp.slug}
+                onClick={() => go({ name: 'problem', slug: cp.slug, contest: slug })}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 10,
+                  padding: '9px 0', borderBottom: `1px solid ${theme.border}`,
+                  cursor: 'pointer', fontSize: 13.5,
+                }}
+              >
+                <span style={{ color: theme.accent, fontWeight: 700, minWidth: 16 }}>{cp.label}</span>
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {cp.title}
+                </span>
+                {cp.difficultyLabel && (
+                  <span style={{
+                    fontSize: 10.5, padding: '1px 8px', borderRadius: 999,
+                    color: diffColorOf(cp.difficulty),
+                    background: `${diffColorOf(cp.difficulty)}1e`,
+                    border: `1px solid ${diffColorOf(cp.difficulty)}55`,
+                  }}>{cp.difficultyLabel}</span>
+                )}
+              </div>
             ))
           )}
         </div>
