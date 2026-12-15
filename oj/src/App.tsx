@@ -765,6 +765,8 @@ function ProblemView({ slug, contest: contestSlug }: { slug: string; contest?: s
   }, [contestSlug]);
 
   useEffect(() => {
+    // 切换题目时先清空旧内容，避免显示上一题
+    setProblem(null);
     (async () => {
       const r = await callOj('ojProblem', { slug });
       if (r.ok) {
