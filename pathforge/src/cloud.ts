@@ -45,34 +45,46 @@ let sessionUser = '';
 
 /**
  * 确保已用主站账号登录到云函数。
- * 主站用自己的一套 token，这里直接调 session 让云函数识别。
+let sessionTried = false;
+let sessionUser = '';
+
+/** 读主站登录态（与 OJ / 主页共用 same-origin 的 localStorage） */
+function readToken(): string {
+  try { return localStorage.getItem('authToken') || ''; } catch { return ''; }
+}
+function readUser(): string {
+  try { return localStorage.getItem('authUser') || ''; } catch { return ''; }
+}
+
+/**
+ * 云函数用「请求体里的 token」判断身份（没有单独的 session 接口）。
+ * 所以这里只负责：确保共享账号已登录（调用权限），并把 token 带上。
  */
 async function ensureMainSession(): Promise<string> {
   if (sessionTried && sessionUser) return sessionUser;
   await ensureSharedLogin();
-  const a = getApp();
-  let token = '';
-  try { token = localStorage.getItem('authToken') || ''; } catch { /* ignore */ }
+  const token = readToken();
   if (!token) { sessionTried = true; return ''; }
-  try {
-    const res = await a.callFunction({ name: 'auth', data: { action: 'session', token } });
-    const r = res?.result;
-    if (r && r.ok && r.username) { sessionUser = r.username; sessionTried = true; return sessionUser; }
-  } catch { /* ignore */ }
+  sessionUser = readUser();
   sessionTried = true;
-  return '';
+  return sessionUser || 'token';
 }
 
-/** 调用云函数 */
+/** 调用云函数（自动带上主站 token） */
 export async function callApi(action: string, data: any = {}): Promise<any> {
   const username = await ensureMainSession();
-  if (!username) return { ok: false, message: '请先在主页登录' };
+  if (!username) return { ok: false, message: '请先在主页登录后再联机' };
   await ensureSharedLogin();
   const a = getApp();
+  const token = readToken();
+  const payload: any = { action, ...data };
+  if (token && payload.token === undefined) payload.token = token;
   try {
-    const res = await a.callFunction({ name: 'auth', data: { action, ...data } });
+    const res = await a.callFunction({ name: 'auth', data: payload });
     return res?.result || { ok: false, message: '无返回' };
   } catch (e: any) {
     return { ok: false, message: e?.message || '调用失败' };
   }
 }
+
+export { readUser as currentUserCached };

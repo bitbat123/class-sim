@@ -1495,15 +1495,17 @@ function ContestList() {
   const [form, setForm] = useState({ slug: '', title: '', startsAt: '', endsAt: '', problems: '' });
 
   const [err, setErr] = useState('');
-  // 首次调用可能撞上共享登录还没就绪，失败时重试一次并报错，避免静默显示为空
+  const [loading, setLoading] = useState(true);
+  // 首次调用要等共享登录/云函数冷启动，可能长达 60 秒；期间显示加载中，别显示「还没有比赛」
   const load = async (retry = true) => {
     const r = await callOj('ojContests', {});
-    if (r.ok) { setList(r.list || []); setErr(''); return; }
+    if (r.ok) { setList(r.list || []); setErr(''); setLoading(false); return; }
     if (retry) {
       setTimeout(() => load(false), 2500);
       return;
     }
     setErr(r.message || '比赛列表加载失败');
+    setLoading(false);
   };
   useEffect(() => { load(); }, []);
 
@@ -1521,7 +1523,7 @@ function ContestList() {
 
   return (
     <div>
-      <SectionTitle title="比赛" sub={list.length ? `${list.length} 场` : '还没有比赛'} />
+      <SectionTitle title="比赛" sub={loading ? '加载中…' : (list.length ? `${list.length} 场` : '还没有比赛')} />
       {err && (
         <div style={{
           marginBottom: 12, padding: '8px 12px', borderRadius: 8, fontSize: 12,
@@ -1547,7 +1549,8 @@ function ContestList() {
           )}
         </div>
       )}
-      {list.length === 0 ? <Empty theme={theme} text="还没有比赛" /> : (
+      {loading ? <Empty theme={theme} text="正在加载比赛…首次加载可能较慢" />
+        : list.length === 0 ? <Empty theme={theme} text="还没有比赛" /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {list.map((c) => (
             <div key={c.slug} onClick={() => go({ name: 'contest', slug: c.slug })} style={{
@@ -1582,16 +1585,19 @@ function ContestView({ slug }: { slug: string }) {
   const { theme, go } = useOj();
   const [contest, setContest] = useState<Contest | null>(null);
   const [board, setBoard] = useState<{ username: string; solved: number }[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
       const r = await callOj('ojContests', {});
       if (r.ok) setContest((r.list || []).find((c: Contest) => c.slug === slug) || null);
+      setLoading(false);
       const b = await callOj('ojContestBoard', { slug });
       if (b.ok) setBoard(b.list || []);
     })();
   }, [slug]);
 
+  if (loading) return <Empty theme={theme} text="正在加载比赛…" />;
   if (!contest) return <Empty theme={theme} text="比赛不存在" />;
 
   return (
