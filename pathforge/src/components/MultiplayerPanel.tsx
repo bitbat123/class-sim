@@ -24,8 +24,12 @@ type Role = 'host' | 'guest';
 
 interface Props {
   api: (action: string, data?: any) => Promise<any>;
-  me: string;
+  me?: string;
   onClose: () => void;
+  /** 房间建立成功时回调（用于进入游戏） */
+  onEnter?: () => void;
+  /** 隐藏面板但保持挂载（同步循环不能停） */
+  hidden?: boolean;
 }
 
 /** 可放的怪物与价格 */
@@ -40,7 +44,7 @@ const MONSTERS: { kind: string; name: string; cost: number; icon: string }[] = [
   { kind: 'boss', name: 'BOSS', cost: 90, icon: '👹' },
 ];
 
-export default function MultiplayerPanel({ api, me, onClose }: Props) {
+export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: Props) {
   const [code, setCode] = useState('');
   const [role, setRole] = useState<Role | null>(null);
   const [room, setRoom] = useState<RoomSnap | null>(null);
@@ -79,6 +83,7 @@ export default function MultiplayerPanel({ api, me, onClose }: Props) {
     if (!r.ok) { setMsg(r.message || '创建失败'); return; }
     setCode(r.code);
     setRole('host');
+    onEnter?.();
     setMsg('把房间号告诉对手');
   };
 
@@ -91,6 +96,7 @@ export default function MultiplayerPanel({ api, me, onClose }: Props) {
     if (!r.ok) { setMsg(r.message || '加入失败'); return; }
     setCode(c);
     setRole('guest');
+    onEnter?.();
     setMsg('');
   };
 
@@ -186,7 +192,7 @@ export default function MultiplayerPanel({ api, me, onClose }: Props) {
   const winnerText = room?.winner === 'host' ? '放塔方胜' : room?.winner === 'guest' ? '放怪方胜' : '';
 
   return (
-    <div style={wrap}>
+    <div style={hidden ? { ...wrap, display: 'none' } : wrap}>
       <div style={panel}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}>🌐 联机对战</h3>

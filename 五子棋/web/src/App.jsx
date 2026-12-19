@@ -9,9 +9,10 @@ import DocsPanel from './components/DocsPanel.jsx';
 import { GO_API } from './apiData.js';
 import OnlineRoom from './components/OnlineRoom.jsx';
 import OnlineVersus from './components/OnlineVersus.jsx';
+import ModeGate from '@shared/ModeGate.jsx';
 
 export default function App() {
-  const [mode, setMode] = useState('local');   // local | online
+  const [mode, setMode] = useState(null);   // local | online
   const [onlineMatch, setOnlineMatch] = useState(null);
   const [code, setCode] = useState(DEFAULT_CODE);
   const [errors, setErrors] = useState([]);
@@ -47,6 +48,18 @@ export default function App() {
 
   const frame = playback?.frames[cursor];
   const snap = frame?.snapshot ?? null;
+  if (!mode) {
+    return (
+      <ModeGate
+        title="五子棋 · 选择模式"
+        subtitle="写一段 C++ 代码，让程序替你落子"
+        localHint="与内置基准程序对弈，看看自己的 AI 有多强"
+        onlineHint="和同学实时对战，谁的代码更厉害"
+        onPick={(m) => setMode(m)}
+      />
+    );
+  }
+
 
   return (
     <div className="app">
@@ -63,6 +76,8 @@ export default function App() {
           <button className={mode === 'online' ? 'on' : ''} onClick={() => setMode('online')}>🌐 联机对战</button>
         </div>
         <div className="top-actions">
+          <button className="btn-small" onClick={() => { setMode(null); setOnlineMatch(null); }} title="返回模式选择">← 模式</button>
+          
           <select value={myColor} onChange={(e) => setMyColor(e.target.value)} aria-label="我方执棋">
             <option value="black">我执黑（先手）</option>
             <option value="white">我执白（后手）</option>

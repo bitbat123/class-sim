@@ -9,9 +9,10 @@ import OnlineRoom from './components/OnlineRoom.jsx';
 import OnlinePlay from './components/OnlinePlay.jsx';
 import DocsPanel from './components/DocsPanel.jsx';
 import { BOMB_API } from './apiData.js';
+import ModeGate from '@shared/ModeGate.jsx';
 
 export default function App() {
-  const [mode, setMode] = useState('local'); // local | online
+  const [mode, setMode] = useState(null); // local | online
   const [onlineMatch, setOnlineMatch] = useState(null);
   const [code, setCode] = useState(DEFAULT_CODE);
   const [errors, setErrors] = useState([]);
@@ -56,6 +57,18 @@ export default function App() {
 
   const frame = playback?.frames[cursor];
   const snap = frame?.snapshot ?? null;
+  if (!mode) {
+    return (
+      <ModeGate
+        title="炸弹人大赛 · 选择模式"
+        subtitle="写代码控制炸弹人，抢占地盘"
+        localHint="与基准程序对战，练习走位和埋雷"
+        onlineHint="和同学同场竞技，实时分出胜负"
+        onPick={(m) => setMode(m)}
+      />
+    );
+  }
+
 
   return (
     <div className="app">
@@ -72,6 +85,8 @@ export default function App() {
           <button className={mode === 'online' ? 'on' : ''} onClick={() => setMode('online')}>🌐 联机对战</button>
         </div>
         <div className="top-actions">
+          <button className="btn-small" onClick={() => { setMode(null); setOnlineMatch(null); }} title="返回模式选择">← 模式</button>
+          
           {mode === 'local' && (
             <>
               <select value={opponent} onChange={(e) => setOpponent(e.target.value)} aria-label="对手">

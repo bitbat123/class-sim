@@ -9,11 +9,12 @@ import DocsPanel from './components/DocsPanel.jsx';
 import { CAR_API } from './apiData.js';
 import OnlineRoom from './components/OnlineRoom.jsx';
 import OnlineVersus from './components/OnlineVersus.jsx';
+import ModeGate from '@shared/ModeGate.jsx';
 
 const randomSeed = () => Math.floor(Math.random() * 100000);
 
 export default function App() {
-  const [mode, setMode] = useState('local');
+  const [mode, setMode] = useState(null);
   const [onlineMatch, setOnlineMatch] = useState(null);
   const [code, setCode] = useState(DEFAULT_CODE);
   const [errors, setErrors] = useState([]);
@@ -49,6 +50,18 @@ export default function App() {
 
   const frame = playback?.frames[cursor];
   const snap = frame?.snapshot ?? null;
+  if (!mode) {
+    return (
+      <ModeGate
+        title="赛车 · 选择模式"
+        subtitle="写代码驾驶赛车，跑出最快圈速"
+        localHint="单人计时赛，和基准程序比速度"
+        onlineHint="和同学同赛道竞速"
+        onPick={(m) => setMode(m)}
+      />
+    );
+  }
+
 
   return (
     <div className="app">
@@ -65,6 +78,8 @@ export default function App() {
           <button className={mode === 'online' ? 'on' : ''} onClick={() => setMode('online')}>🌐 联机对战</button>
         </div>
         <div className="top-actions">
+          <button className="btn-small" onClick={() => { setMode(null); setOnlineMatch(null); }} title="返回模式选择">← 模式</button>
+          
           <select value={opponent} onChange={(e) => setOpponent(e.target.value)} aria-label="对手">
             {Object.entries(BASELINES).map(([k, v]) => <option key={k} value={k}>{v.name}</option>)}
           </select>
