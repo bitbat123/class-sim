@@ -27,7 +27,7 @@ interface Props {
   me?: string;
   onClose: () => void;
   /** 房间建立成功时回调（用于进入游戏） */
-  onEnter?: () => void;
+  onEnter?: (levelId: string) => void;
   /** 隐藏面板但保持挂载（同步循环不能停） */
   hidden?: boolean;
 }
@@ -83,7 +83,6 @@ export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: 
     if (!r.ok) { setMsg(r.message || '创建失败'); return; }
     setCode(r.code);
     setRole('host');
-    onEnter?.();
     setMsg('把房间号告诉对手');
   };
 
@@ -96,8 +95,13 @@ export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: 
     if (!r.ok) { setMsg(r.message || '加入失败'); return; }
     setCode(c);
     setRole('guest');
-    onEnter?.();
     setMsg('');
+  };
+
+  /** 选关卡：先到先得，发出后由云端锁定 */
+  const pickLevel = async (id: string) => {
+    const r = await api('pfSync', { code, levelId: id });
+    if (!r.ok) setMsg(r.message || '选关失败');
   };
 
   const sendMonster = (kind: string, cost: number) => {
@@ -137,6 +141,8 @@ export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: 
       });
       if (res?.ok) {
         setRoom(res.room);
+        // 关卡已选定 → 进入游戏（房主也要进）
+        if (res.room?.status === 'playing') onEnter?.(res.room.levelId || '');
         // 收到放怪指令 → 注入引擎
         const pending = res.pendingSpawns || [];
         if (pending.length) {
@@ -154,7 +160,10 @@ export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: 
       }
     } else {
       const res = await api('pfSync', { code: c });
-      if (res?.ok) setRoom(res.room);
+      if (res?.ok) {
+        setRoom(res.room);
+        if (res.room?.status === 'playing') onEnter?.(res.room.levelId || '');
+      }
     }
   }, [api, game]);
 
@@ -233,6 +242,60 @@ export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: 
         {/* 房间内 */}
         {role && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {/* 等待对手：只显示房间号和倒计时 */}
+            {!room?.guest && (
+              <div style={{
+                textAlign: 'center', padding: '26px 12px',
+                border: '1px dashed rgba(148,163,184,.35)', borderRadius: 12,
+              }}>
+                <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 10 }}>
+                  把房间号告诉对手
+                </div>
+                <div style={{
+                  fontSize: 34, fontWeight: 800, letterSpacing: 8,
+                  color: '#a78bfa', fontFamily: "'JetBrains Mono',Consolas,monospace",
+                }}>{code}</div>
+                <div style={{ marginTop: 14, fontSize: 12.5, color: '#f59e0b' }}>
+                  ○ 等待对手加入…
+                </div>
+              </div>
+            )}
+
+            {/* 双方到齐：选关卡（谁先选谁决定） */}
+            {room?.guest && room.status !== 'playing' && (
+              <div>
+                <div style={{ fontSize: 12.5, color: '#a3e635', marginBottom: 4, fontWeight: 600 }}>
+                  ● 对手已就位，选择关卡
+                </div>
+                <div style={{ fontSize: 11.5, color: '#94a3b8', marginBottom: 10 }}>
+                  谁先点就采用谁的关卡，两人会进入同一张地图
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  {LEVELS.map((lv, i) => (
+                    <button
+                      key={lv.id}
+                      onClick={() => pickLevel(lv.id)}
+                      style={{
+                        textAlign: 'left', cursor: 'pointer', font: 'inherit',
+                        background: 'rgba(255,255,255,.03)',
+                        border: '1px solid rgba(148,163,184,.28)',
+                        borderRadius: 10, padding: '10px 12px', color: '#e2e8f0',
+                      }}
+                    >
+                      <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 3 }}>
+                        {i + 1}. {lv.name.replace(/^第 \d+ 关 ?·? ?/, '')}
+                      </div>
+                      <div style={{ fontSize: 10.5, color: '#94a3b8', lineHeight: 1.5 }}>
+                        {lv.desc}
+                      </div>
+                      <div style={{ fontSize: 10.5, color: '#64748b', marginTop: 5 }}>
+                        💰 {lv.gold} ❤️ {lv.lives} 🌊 {lv.waves}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12.5 }}>
               <span style={{ color: oppOnline ? '#22c55e' : '#f59e0b' }}>
                 {oppOnline ? '● 对手已就位' : '○ 等待对手加入'}

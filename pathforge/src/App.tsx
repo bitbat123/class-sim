@@ -122,7 +122,11 @@ export default function App() {
         <MultiplayerPanel
           api={callApi}
           hidden={mpReady && !mpOpen}
-          onEnter={() => { setMpReady(true); setMpOpen(false); }}
+          onEnter={(lv) => {
+            if (lv) useGame.getState().loadLevel(lv);
+            setMpReady(true);
+            setMpOpen(false);
+          }}
           onClose={() => {
             if (mpReady) setMpOpen(false);
             else setMode(null);
