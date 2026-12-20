@@ -1,3 +1,4 @@
+import Ico from './Ico';
 /** 模式选择闸门：先选单机 / 联机，联机需先建房或加入房间 */
 export default function ModeGate({
   title, subtitle, localHint, onlineHint, onPick,
@@ -8,8 +9,8 @@ export default function ModeGate({
   onlineHint: string;
   onPick: (mode: 'solo' | 'online') => void;
 }) {
-  const Card = ({ k, icon, name, desc, color }: {
-    k: 'solo' | 'online'; icon: string; name: string; desc: string; color: string;
+  const Card = ({ k, name, desc, color }: {
+    k: 'solo' | 'online'; name: string; desc: string; color: string;
   }) => (
     <button
       onClick={() => onPick(k)}
@@ -34,7 +35,7 @@ export default function ModeGate({
         e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
       }}
     >
-      <span style={{ fontSize: 30, lineHeight: 1 }}>{icon}</span>
+      <span style={{ lineHeight: 1 }}><Ico name={k === 'solo' ? 'play' : 'portal'} color={color} size={30} /></span>
       <span style={{ fontSize: 18, fontWeight: 700, color }}>{name}</span>
       <span style={{ fontSize: 12.5, opacity: 0.72, lineHeight: 1.6 }}>{desc}</span>
     </button>
@@ -55,8 +56,8 @@ export default function ModeGate({
       </div>
 
       <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', justifyContent: 'center' }}>
-        <Card k="solo" icon="🎮" name="单机模式" desc={localHint} color="#6ea8fe" />
-        <Card k="online" icon="🌐" name="联机模式" desc={onlineHint} color="#a78bfa" />
+        <Card k="solo" name="单机模式" desc={localHint} color="#6ea8fe" />
+        <Card k="online" name="联机模式" desc={onlineHint} color="#a78bfa" />
       </div>
 
       <p style={{ fontSize: 11.5, opacity: 0.45, margin: 0 }}>

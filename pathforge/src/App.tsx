@@ -7,6 +7,7 @@ import LevelSelect from './components/LevelSelect';
 import { useGame } from './store/gameStore';
 import MultiplayerPanel from './components/MultiplayerPanel';
 import ModeGate from './components/ModeGate';
+import Ico from './components/Ico';
 import { callApi } from './cloud';
 
 type Mode = 'solo' | 'online' | null;
@@ -76,7 +77,7 @@ export default function App() {
         <div className="app">
           <header className="topbar">
             <div className="brand">
-              <span className="logo">🗺️</span>
+              <span className="logo"><Ico name="map" color="#8fbf6a" size={22} /></span>
               <div>
                 <h1>PathForge</h1>
                 <small>{mode === 'online' ? '联机对战' : '单机模式'}</small>

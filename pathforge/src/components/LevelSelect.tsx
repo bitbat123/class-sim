@@ -1,6 +1,7 @@
 // 关卡选择界面
 import { useGame } from '../store/gameStore';
 import { LEVELS } from '../game/levels';
+import Ico from './Ico';
 
 export default function LevelSelect() {
   const showLevels = useGame((s) => s.showLevels);
@@ -15,7 +16,7 @@ export default function LevelSelect() {
       <div className="level-panel" onClick={(e) => e.stopPropagation()}>
         <div className="level-head">
           <h2>选择关卡</h2>
-          <button className="btn btn-ghost" onClick={() => setShowLevels(false)}>✕</button>
+          <button className="btn btn-ghost" onClick={() => setShowLevels(false)}>关闭</button>
         </div>
         <div className="level-grid">
           {LEVELS.map((l, i) => (
@@ -29,10 +30,10 @@ export default function LevelSelect() {
                 <h3>{l.name}</h3>
                 <p>{l.desc}</p>
                 <div className="level-meta">
-                  <span>💰 {l.gold}</span>
-                  <span>❤️ {l.lives}</span>
-                  <span>🌊 {l.waves}</span>
-                  <span>🔓 进阶塔 {l.unlockedT2}/6</span>
+                  <span><Ico name="gold" size={12} /> {l.gold}</span>
+                  <span><Ico name="heart" size={12} /> {l.lives}</span>
+                  <span><Ico name="wave" size={12} /> {l.waves}</span>
+                  <span><Ico name="laser" size={12} /> 进阶塔 {l.unlockedT2}/8</span>
                 </div>
               </div>
             </button>

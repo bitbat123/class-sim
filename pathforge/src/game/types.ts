@@ -27,12 +27,14 @@ export enum CellType {
 export type Pt = { x: number; y: number };
 
 export type TowerKind =
-  | 'arrow' | 'cannon' | 'frost' | 'poison'
-  | 'laser' | 'chain' | 'missile' | 'aura' | 'lava' | 'glacier';
+  | 'arrow' | 'cannon' | 'frost' | 'poison' | 'warden'
+  | 'laser' | 'chain' | 'missile' | 'aura' | 'lava' | 'glacier'
+  | 'sniper' | 'venom';
 
 export type EnemyKind =
   | 'grunt' | 'runner' | 'tank' | 'splitter' | 'flyer' | 'boss'
-  | 'shielded' | 'healer' | 'ghost';
+  | 'shielded' | 'healer' | 'ghost'
+  | 'swarm' | 'brute' | 'wraith';
 
 export type BuildMode =
   | { kind: 'none' }
@@ -57,6 +59,8 @@ export interface Tower {
   firing?: boolean;
   /** 激光/闪电的目标坐标 */
   beamTo?: { x: number; y: number } | null;
+  /** 开火余韵（1 → 0），用于开火动画 */
+  firePulse?: number;
 }
 
 export interface Enemy {
@@ -92,6 +96,12 @@ export interface Enemy {
   healAmount?: number;
   /** 传送门冷却 */
   portalCd: number;
+  /** 刚从哪个格子传送出来（防止在两个门之间来回弹） */
+  portalFrom?: string;
+  /** 尖刺伤害冷却 */
+  spikeCd: number;
+  /** 受击后的挤压动画进度（1 → 0） */
+  squash: number;
   /** 死亡标记（本帧内移除） */
   dead: boolean;
   /** 抵达基地 */

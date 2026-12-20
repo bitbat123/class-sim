@@ -64,6 +64,23 @@ export const ENEMIES: EnemyDef[] = [
     desc: '半透明，塔仍能攻击但玩家很难看清，用冰塔减速它',
     invisible: true,
   },
+
+  {
+    kind: 'swarm', name: '蜂群', hp: 16, speed: 2.6, armor: 0, gold: 3,
+    radius: 7, color: '#d9a441', flying: false,
+    desc: '又小又快，成群出现，单体塔很难全部拦住',
+  },
+  {
+    kind: 'brute', name: '蛮兵', hp: 230, speed: 0.7, armor: 0.45, gold: 32,
+    radius: 16, color: '#8d6e5a', flying: false,
+    desc: '物理减伤 45%，走得很慢但极耐打',
+  },
+  {
+    kind: 'wraith', name: '幽魂', hp: 60, speed: 2.4, armor: 0, gold: 16,
+    radius: 10, color: '#a5b4fc', flying: false,
+    desc: '半透明且移动很快，容易从视野里溜过去',
+    invisible: true,
+  },
 ];
 
 export const ENEMY_BY_KIND = new Map(ENEMIES.map((e) => [e.kind, e]));
@@ -102,6 +119,9 @@ export function makeEnemy(
     healCd: def.healCd,
     healAmount: def.healAmount,
     portalCd: 0,
+    portalFrom: undefined,
+    spikeCd: 0,
+    squash: 0,
     dead: false,
     leaked: false,
     flash: 0,

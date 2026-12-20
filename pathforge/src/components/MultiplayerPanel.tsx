@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGame } from '../store/gameStore';
 import { LEVELS } from '../game/levels';
+import { ENEMY_BY_KIND } from '../game/enemies';
 
 const SYNC_MS = 600;
 const MATCH_SECONDS = 300;
@@ -33,15 +34,15 @@ interface Props {
 }
 
 /** 可放的怪物与价格 */
-const MONSTERS: { kind: string; name: string; cost: number; icon: string }[] = [
-  { kind: 'grunt', name: '小兵', cost: 8, icon: '👾' },
-  { kind: 'runner', name: '快跑', cost: 12, icon: '💨' },
-  { kind: 'tank', name: '坦克', cost: 20, icon: '🛡' },
-  { kind: 'flyer', name: '飞行', cost: 24, icon: '🦅' },
-  { kind: 'splitter', name: '分裂', cost: 28, icon: '🧬' },
-  { kind: 'healer', name: '治疗', cost: 34, icon: '💚' },
-  { kind: 'shielded', name: '护盾', cost: 40, icon: '🔰' },
-  { kind: 'boss', name: 'BOSS', cost: 90, icon: '👹' },
+const MONSTERS: { kind: string; name: string; cost: number }[] = [
+  { kind: 'grunt', name: '小兵', cost: 8, },
+  { kind: 'runner', name: '快跑', cost: 12, },
+  { kind: 'tank', name: '坦克', cost: 20, },
+  { kind: 'flyer', name: '飞行', cost: 24, },
+  { kind: 'splitter', name: '分裂', cost: 28, },
+  { kind: 'healer', name: '治疗', cost: 34, },
+  { kind: 'shielded', name: '护盾', cost: 40, },
+  { kind: 'boss', name: 'BOSS', cost: 90, },
 ];
 
 export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: Props) {
@@ -359,7 +360,7 @@ export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: 
                           alignItems: 'center', padding: '8px 4px',
                         }}
                       >
-                        <span style={{ fontSize: 17 }}>{m.icon}</span>
+                        <span style={{ width: 13, height: 13, borderRadius: '50%', display: 'block', background: ENEMY_BY_KIND.get(m.kind as any)?.color ?? '#888' }} />
                         <span style={{ fontSize: 11.5 }}>{m.name}</span>
                         <span style={{ fontSize: 10, color: '#a3e635' }}>{m.cost}</span>
                       </button>

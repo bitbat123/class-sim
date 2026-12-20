@@ -1,9 +1,10 @@
-// 底部建造面板：地形 + 塔（基础/进阶分组）+ 拆除 + 开始下一波
+// 底部建造面板：地形 / 基础塔 / 进阶塔 / 拆除 / 开始下一波
 import { useState } from 'react';
 import { useGame } from '../store/gameStore';
 import { type BuildMode } from '../game/types';
 import { TERRAINS } from '../game/terrain';
 import { TOWERS_T1, TOWERS_T2 } from '../game/towers';
+import Ico, { terrainIcon, towerIcon } from './Ico';
 
 export default function BuildPanel() {
   const gold = useGame((s) => s.gold);
@@ -32,13 +33,13 @@ export default function BuildPanel() {
     <div className="build-panel">
       <div className="bp-tabs">
         <button className={`bp-tab ${tab === 'terrain' ? 'on' : ''}`} onClick={() => setTab('terrain')}>
-          🧱 地形
+          <Ico name="wall" size={14} /> 地形
         </button>
         <button className={`bp-tab ${tab === 't1' ? 'on' : ''}`} onClick={() => setTab('t1')}>
-          🏹 基础塔
+          <Ico name="arrow" size={14} /> 基础塔
         </button>
         <button className={`bp-tab ${tab === 't2' ? 'on' : ''}`} onClick={() => setTab('t2')}>
-          ⚡ 进阶塔
+          <Ico name="laser" size={14} /> 进阶塔
         </button>
       </div>
 
@@ -50,7 +51,9 @@ export default function BuildPanel() {
             onClick={() => pick({ kind: 'terrain', cell: t.cell })}
             title={t.desc}
           >
-            <span className="bp-icon" style={{ color: t.border }}>{t.icon}</span>
+            <span className="bp-icon">
+              <Ico name={terrainIcon(t.cell)} color={t.border} size={19} />
+            </span>
             <span className="bp-name">{t.name}</span>
             <span className={`bp-cost ${gold < t.cost ? 'no' : ''}`}>{t.cost}</span>
           </button>
@@ -61,9 +64,11 @@ export default function BuildPanel() {
             key={t.kind}
             className={`bp-item ${isOn({ kind: 'tower', tower: t.kind }) ? 'on' : ''}`}
             onClick={() => pick({ kind: 'tower', tower: t.kind })}
-            title={`${t.desc} | 射程 ${t.range} 格 · 伤害 ${t.damage} · ${t.rate} 次/秒`}
+            title={`${t.desc} · 射程 ${t.range} 格 · 伤害 ${t.damage} · ${t.rate} 次/秒`}
           >
-            <span className="bp-icon">{t.icon}</span>
+            <span className="bp-icon">
+              <Ico name={towerIcon(t.kind)} color={t.color} size={19} />
+            </span>
             <span className="bp-name">{t.name}</span>
             <span className={`bp-cost ${gold < t.cost ? 'no' : ''}`}>{t.cost}</span>
           </button>
@@ -77,9 +82,11 @@ export default function BuildPanel() {
               className={`bp-item ${isOn({ kind: 'tower', tower: t.kind }) ? 'on' : ''} ${locked ? 'locked' : ''}`}
               onClick={() => { if (!locked) pick({ kind: 'tower', tower: t.kind }); }}
               disabled={locked}
-              title={locked ? '本关未解锁（通关更多关卡解锁）' : `${t.desc} | 射程 ${t.range} 格 · 伤害 ${t.damage} · ${t.rate} 次/秒`}
+              title={locked ? '本关未解锁（通关更多关卡解锁）' : `${t.desc} · 射程 ${t.range} 格 · 伤害 ${t.damage} · ${t.rate} 次/秒`}
             >
-              <span className="bp-icon">{locked ? '🔒' : t.icon}</span>
+              <span className="bp-icon">
+                <Ico name={towerIcon(t.kind)} color={locked ? '#8a8a8a' : t.color} size={19} />
+              </span>
               <span className="bp-name">{t.name}</span>
               <span className={`bp-cost ${gold < t.cost ? 'no' : ''}`}>{locked ? '锁' : t.cost}</span>
             </button>
@@ -91,7 +98,9 @@ export default function BuildPanel() {
           onClick={() => pick({ kind: 'demolish' })}
           title="点击已建造的东西，返还 50%"
         >
-          <span className="bp-icon">🔨</span>
+          <span className="bp-icon">
+            <Ico name="hammer" size={19} />
+          </span>
           <span className="bp-name">拆除</span>
           <span className="bp-cost">50%</span>
         </button>
@@ -100,7 +109,7 @@ export default function BuildPanel() {
       <div className="bp-actions">
         {phase === 'idle' && (
           <button className="btn btn-primary big" onClick={startNextWave}>
-            ▶ 开始第 {wave} 波
+            <Ico name="play" size={14} /> 开始第 {wave} 波
           </button>
         )}
         {phase === 'wave' && (

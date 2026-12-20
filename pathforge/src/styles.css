@@ -1,14 +1,14 @@
 :root {
-  --bg: #060b18;
-  --panel: #0f172a;
-  --panel2: #131f38;
-  --border: rgba(148, 163, 184, 0.18);
-  --text: #e2e8f0;
-  --muted: #94a3b8;
-  --accent: #8b5cf6;
-  --gold: #fbbf24;
-  --danger: #ef4444;
-  --ok: #22c55e;
+  --bg: #efe6d0;
+  --panel: #f6efdd;
+  --panel2: #e9dfc6;
+  --border: rgba(92, 74, 50, 0.26);
+  --text: #3b3227;
+  --muted: #7d6e58;
+  --accent: #6f8f3c;
+  --gold: #b07d1a;
+  --danger: #b3402f;
+  --ok: #4f8a3d;
 }
 
 * { box-sizing: border-box; }
@@ -16,11 +16,12 @@
 body {
   margin: 0;
   background:
-    radial-gradient(900px 480px at 10% -10%, #2e1065 0%, transparent 60%),
-    radial-gradient(800px 420px at 100% 0%, #0e7490 0%, transparent 60%),
+    radial-gradient(900px 500px at 12% -8%, #fbf5e4 0%, transparent 62%),
+    radial-gradient(800px 460px at 100% 0%, #e7dcc0 0%, transparent 58%),
+    repeating-linear-gradient(0deg, rgba(120,100,70,0.035) 0 2px, transparent 2px 4px),
     var(--bg);
   color: var(--text);
-  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
 }
@@ -31,10 +32,10 @@ h1, h2, h3 { margin: 0; }
 .app {
   max-width: 1360px;
   margin: 0 auto;
-  padding: 12px 16px 20px;
+  padding: 10px 16px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 /* ---------------- 顶栏 ---------------- */
@@ -46,7 +47,7 @@ h1, h2, h3 { margin: 0; }
   flex-wrap: wrap;
 }
 .brand { display: flex; align-items: center; gap: 12px; }
-.logo { font-size: 30px; }
+.logo { display: flex; align-items: center; }
 .brand h1 { font-size: 20px; letter-spacing: 0.5px; }
 .brand small { color: var(--muted); font-size: 12px; }
 .home-link {
@@ -129,11 +130,11 @@ h1, h2, h3 { margin: 0; }
 .hint { font-size: 12px; color: var(--muted); margin: 4px 0 0; line-height: 1.6; }
 .hint.small { font-size: 11px; }
 
-.t-Empty { color: #94a3b8; }
+.t-Empty { color: #7d6e58; }
 .t-Path { color: #7dd3fc; }
 .t-Wall { color: #cbd5e1; }
 .t-Swamp { color: #4ade80; }
-.t-Portal { color: #c4b5fd; }
+.t-Portal { color: #7c6bb0; }
 .t-Spawn { color: #fca5a5; }
 .t-Base { color: #38bdf8; }
 .t-Tower { color: #fbbf24; }
@@ -170,10 +171,10 @@ h1, h2, h3 { margin: 0; }
   cursor: pointer;
   transition: border-color 0.13s ease, background 0.13s ease, transform 0.1s ease;
 }
-.bp-item:hover:not(:disabled) { border-color: var(--accent); background: rgba(139,92,246,0.16); }
-.bp-item.on { border-color: var(--accent); background: rgba(139,92,246,0.3); box-shadow: 0 0 0 2px rgba(139,92,246,0.3); }
+.bp-item:hover:not(:disabled) { border-color: var(--accent); background: rgba(111,143,60,0.14); }
+.bp-item.on { border-color: var(--accent); background: rgba(111,143,60,0.26); box-shadow: 0 0 0 2px rgba(111,143,60,0.26); }
 .bp-item:disabled { opacity: 0.35; cursor: not-allowed; }
-.bp-icon { font-size: 17px; line-height: 1.1; }
+.bp-icon { display: flex; align-items: center; justify-content: center; height: 20px; }
 .bp-name { font-size: 11.5px; }
 .bp-cost { font-size: 10.5px; color: var(--gold); }
 .bp-cost.no { color: var(--danger); }
@@ -194,10 +195,10 @@ h1, h2, h3 { margin: 0; }
   cursor: pointer;
   transition: border-color 0.13s ease, background 0.13s ease;
 }
-.btn:hover:not(:disabled) { border-color: var(--accent); background: rgba(139,92,246,0.16); }
+.btn:hover:not(:disabled) { border-color: var(--accent); background: rgba(111,143,60,0.14); }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .btn-primary {
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: linear-gradient(135deg, #7fa548, #5f8330);
   border-color: transparent;
   font-weight: 600;
   color: #fff;
@@ -232,21 +233,21 @@ input, select, textarea {
   background: rgba(15,23,42,0.85);
   border: 1px solid rgba(148,163,184,0.28);
   border-radius: 8px;
-  color: #e2e8f0;
+  color: #3b3227;
   font: inherit;
   font-size: 13px;
   padding: 7px 10px;
   outline: none;
 }
 input:focus, select:focus, textarea:focus {
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 3px rgba(139,92,246,0.22);
+  border-color: #6f8f3c;
+  box-shadow: 0 0 0 3px rgba(111,143,60,0.20);
 }
 button:not([class]) {
   background: rgba(30,41,59,0.9);
   border: 1px solid rgba(148,163,184,0.28);
   border-radius: 8px;
-  color: #e2e8f0;
+  color: #3b3227;
   font: inherit;
   font-size: 13px;
   padding: 7px 14px;
@@ -275,9 +276,10 @@ button:not([class]) {
 /* ---------------- 新增：建造面板 Tab ---------------- */
 .bp-tabs {
   display: flex;
-  gap: 4px;
-  flex-direction: column;
+  gap: 5px;
+  flex-direction: row;
   margin-right: 4px;
+  flex-shrink: 0;
 }
 .bp-tab {
   background: transparent;
@@ -286,17 +288,21 @@ button:not([class]) {
   color: var(--muted);
   font: inherit;
   font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
   padding: 5px 10px;
   cursor: pointer;
   white-space: nowrap;
   text-align: left;
   transition: all 0.13s ease;
 }
-.bp-tab:hover { color: var(--text); border-color: rgba(139,92,246,0.5); }
+.bp-tab:hover { color: var(--text); border-color: rgba(111,143,60,0.5); }
 .bp-tab.on {
-  background: rgba(139,92,246,0.22);
+  background: rgba(111,143,60,0.20);
   border-color: var(--accent);
-  color: #e9d5ff;
+  color: #3f5a1e;
   font-weight: 600;
 }
 .bp-items { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
@@ -313,7 +319,7 @@ button:not([class]) {
 .level-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.82);
+  background: rgba(60,48,32,0.72);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -366,14 +372,14 @@ button:not([class]) {
 .level-card.on {
   border-color: var(--accent);
   background: rgba(139,92,246,0.18);
-  box-shadow: 0 0 0 2px rgba(139,92,246,0.3);
+  box-shadow: 0 0 0 2px rgba(111,143,60,0.26);
 }
 .level-num {
   flex-shrink: 0;
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: linear-gradient(135deg, #7fa548, #5f8330);
   color: #fff;
   font-weight: 700;
   font-size: 15px;

@@ -105,6 +105,27 @@ export const TOWERS: TowerDef[] = [
     color: '#22d3ee', icon: '🧊',
     desc: '大范围减速 65%，不造成多少伤害但拖时间极强', tier: 2,
   },
+  {
+    kind: 'sniper', name: '狙击塔', cost: 175, range: 6.5, damage: 72, rate: 0.45,
+    splash: 0, slow: 0, slowDur: 0, poison: 0, poisonDur: 0,
+    damageType: 'physical', special: 'missile',
+    color: '#b08968', icon: '🎯',
+    desc: '射程覆盖大半张地图，单发极高伤害，专点精英和 BOSS', tier: 2,
+  },
+  {
+    kind: 'venom', name: '毒雾塔', cost: 155, range: 2.8, damage: 5, rate: 0.85,
+    splash: 1.7, slow: 0.12, slowDur: 1.5, poison: 22, poisonDur: 3.5,
+    damageType: 'magic', special: 'lava',
+    color: '#84a94a', icon: '🌫',
+    desc: '范围毒雾，持续掉血且无视护甲，适合长路慢慢磨', tier: 2,
+  },
+  {
+    kind: 'warden', name: '岗哨塔', cost: 42, range: 3.2, damage: 9, rate: 1.7,
+    splash: 0, slow: 0.22, slowDur: 1.2, poison: 0, poisonDur: 0,
+    damageType: 'physical',
+    color: '#a8a29e', icon: '🔭',
+    desc: '便宜的早期选择，攻速快、附带一点减速', tier: 1,
+  },
 ];
 
 export const TOWER_BY_KIND = new Map(TOWERS.map((t) => [t.kind, t]));

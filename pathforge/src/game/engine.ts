@@ -217,7 +217,7 @@ export function placeTower(s: GameState, x: number, y: number, kind: TowerKind):
   s.grid = trial;
   s.gold -= def.cost;
   s.towers.push({
-    id: s.nextId++, x, y, kind, level: 1, cooldown: 0, dealt: 0, kills: 0,
+    id: s.nextId++, x, y, kind, level: 1, cooldown: 0, dealt: 0, kills: 0, firePulse: 0,
   });
   s.path = findPath(s.grid);
   reRouteEnemies(s);
@@ -332,7 +332,11 @@ export function step(s: GameState, dt: number) {
 
   if (s.toast && s.time > s.toastUntil) s.toast = null;
   if (s.flash > 0) s.flash = Math.max(0, s.flash - dt * 2.5);
-  for (const e of s.enemies) if (e.flash > 0) e.flash = Math.max(0, e.flash - dt * 5);
+  for (const e of s.enemies) {
+    if (e.flash > 0) e.flash = Math.max(0, e.flash - dt * 5);
+    if (e.squash > 0) e.squash = Math.max(0, e.squash - dt * 6);
+    if (e.portalCd > 0) e.portalCd = Math.max(0, e.portalCd - dt);
+  }
 
   if (s.phase === 'idle') {
     s.countdown = Math.max(0, s.countdown - dt);
@@ -414,22 +418,47 @@ function updateEnemies(s: GameState, dt: number) {
 
     if (e.hp <= 0) { killEnemy(s, e); continue; }
 
-    if (e.portalCd <= 0 && !e.flying) {
+    // ---- 尖刺 / 传送门（飞行单位不受影响）----
+    if (!e.flying) {
       const cx = Math.floor(e.px / CELL);
       const cy = Math.floor(e.py / CELL);
       const cell = s.grid[cy]?.[cx];
+      const key = `${cx},${cy}`;
+
+      if (e.spikeCd > 0) e.spikeCd -= dt;
+
+      // 尖刺：每 0.45 秒扎一次，真实伤害（无视护甲与护盾）
+      if (cell && cell.type === CellType.Spike && e.spikeCd <= 0) {
+        e.spikeCd = 0.45;
+        e.hp -= 15;
+        e.flash = 1;
+        e.squash = 1;
+        s.stats.damageDealt += 15;
+        addEffect(s, e.px, e.py, '#fca5a5', CELL * 0.55);
+        if (e.hp <= 0) { killEnemy(s, e); continue; }
+      }
+
+      // 传送门：刚从这格传出来就不触发，等离开后再生效（避免来回弹）
       if (cell && cell.type === CellType.Portal && cell.portalGroup != null) {
-        const list = portalPairs(s.grid).get(cell.portalGroup) || [];
-        const other = list.find((p) => p.x !== cx || p.y !== cy);
-        if (other) {
-          const tc = cellCenter(other.x, other.y);
-          e.px = tc.x;
-          e.py = tc.y;
-          e.portalCd = 0.2;
-          const sub = findPath(s.grid, other, findBase(s.grid));
-          if (sub) { e.route = routeFromPath(sub); e.progress = 0; }
-          continue;
+        if (e.portalFrom !== key) {
+          const list = portalPairs(s.grid).get(cell.portalGroup) || [];
+          const other = list.find((p) => p.x !== cx || p.y !== cy);
+          if (other) {
+            const tc = cellCenter(other.x, other.y);
+            e.px = tc.x;
+            e.py = tc.y;
+            e.portalFrom = `${other.x},${other.y}`;
+            e.portalCd = 0.35;
+            addEffect(s, e.px, e.py, '#c4b5fd', CELL * 0.9);
+            const sub = findPath(s.grid, other, findBase(s.grid));
+            e.route = sub ? routeFromPath(sub) : [];
+            e.progress = 0;
+            continue;
+          }
         }
+      } else if (e.portalFrom && e.portalFrom !== key) {
+        // 离开出口格，允许再次传送
+        e.portalFrom = undefined;
       }
     }
 
@@ -460,9 +489,14 @@ function updateEnemies(s: GameState, dt: number) {
     }
 
     if (!e.route.length) {
-      const sub = findPath(s.grid, { x: Math.floor(e.px / CELL), y: Math.floor(e.py / CELL) }, findBase(s.grid));
-      if (sub) e.route = routeFromPath(sub);
-      if (!e.route.length) continue;
+      const from = { x: Math.floor(e.px / CELL), y: Math.floor(e.py / CELL) };
+      const sub = findPath(s.grid, from, findBase(s.grid));
+      if (sub && sub.length > 1) {
+        e.route = routeFromPath(sub);
+        e.progress = 0;
+      }
+      // 兜底：实在没路就直冲基地，避免原地卡死
+      if (!e.route.length) e.route = [{ x: base.x, y: base.y }];
     }
     let move = e.speed * CELL * e.slowFactor * terrainFactor * dt;
     while (move > 0 && e.route.length > 0) {
@@ -532,6 +566,7 @@ function updateTowers(s: GameState, dt: number) {
     t.cooldown = Math.max(0, t.cooldown - dt);
     t.firing = false;
     t.beamTo = null;
+    if (t.firePulse && t.firePulse > 0) t.firePulse = Math.max(0, t.firePulse - dt * 4);
     if (t.cooldown > 0) continue;
 
     const range = towerRangeAt(t.kind, t.level);
@@ -539,6 +574,7 @@ function updateTowers(s: GameState, dt: number) {
     if (!target) continue;
     t.cooldown = 1 / def.rate;
     t.firing = true;
+    t.firePulse = 1;
 
     const dmg = effectiveDamage(s, t);
     const cx = (t.x + 0.5) * CELL;

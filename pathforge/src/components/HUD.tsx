@@ -1,5 +1,6 @@
 // 顶部 HUD
 import { useGame } from '../store/gameStore';
+import Ico from './Ico';
 
 export default function HUD() {
   const gold = useGame((s) => s.gold);
@@ -27,31 +28,31 @@ export default function HUD() {
     <div className="hud">
       <div className="hud-left">
         <div className="stat">
-          <span className="stat-icon">🪙</span>
+          <span className="stat-icon"><Ico name="gold" size={15} color="#e5c86a" /></span>
           <span className="stat-val">{gold}</span>
           <span className="stat-label">金币</span>
         </div>
         <div className="stat">
-          <span className="stat-icon">❤️</span>
+          <span className="stat-icon"><Ico name="heart" size={15} color="#d9534f" /></span>
           <span className={`stat-val ${lives <= 1 ? 'danger' : ''}`}>
             {lives}<small>/{maxLives}</small>
           </span>
           <span className="stat-label">生命</span>
         </div>
         <div className="stat">
-          <span className="stat-icon">🌊</span>
+          <span className="stat-icon"><Ico name="wave" size={15} color="#7fb069" /></span>
           <span className="stat-val">{wave}<small>/{totalWaves}</small></span>
           <span className="stat-label">波次</span>
         </div>
         {phase === 'wave' && (
           <div className="stat">
-            <span className="stat-icon">👾</span>
+            <span className="stat-icon"><Ico name="skull" size={15} color="#c98b62" /></span>
             <span className="stat-val">{enemiesAlive}</span>
             <span className="stat-label">场上</span>
           </div>
         )}
         <div className="stat stat-sm" title="累计击杀">
-          <span className="stat-icon">💀</span>
+          <span className="stat-icon"><Ico name="skull" size={15} color="#a8957a" /></span>
           <span className="stat-val">{stats.kills}</span>
         </div>
       </div>
@@ -70,7 +71,7 @@ export default function HUD() {
         )}
         {(phase === 'gameover' || phase === 'victory') && (
           <span className={`hud-hint ${phase === 'victory' ? 'win' : 'lose'}`}>
-            {phase === 'victory' ? '🎉 全部守住！' : '💀 基地失守'}
+            {phase === 'victory' ? '全部守住！' : '基地失守'}
           </span>
         )}
         {toast && <span className="hud-toast">{toast}</span>}
@@ -79,13 +80,13 @@ export default function HUD() {
       <div className="hud-right">
         <span className="hud-level" title={levelName}>{levelName}</span>
         <button className="btn btn-ghost" onClick={cycleSpeed} title="切换游戏速度">
-          {speed}× 速度
+          <Ico name="speed" size={13} /> {speed}×
         </button>
         <button className="btn btn-ghost" onClick={togglePause}>
-          {paused ? '▶ 继续' : '⏸ 暂停'}
+          <Ico name={paused ? 'play' : 'pause'} size={13} /> {paused ? '继续' : '暂停'}
         </button>
         <button className="btn btn-ghost" onClick={() => setShowLevels(true)}>
-          🗺 关卡
+          <Ico name="map" size={13} /> 关卡
         </button>
       </div>
     </div>

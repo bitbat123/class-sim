@@ -2,6 +2,7 @@
 import { useGame } from '../store/gameStore';
 import { CellType } from '../game/types';
 import { TERRAIN_BY_CELL } from '../game/terrain';
+import Ico, { towerIcon } from './Ico';
 import { TOWER_BY_KIND, towerRangeAt } from '../game/towers';
 import {
   effectiveDamage, effectiveUpgradeCost, nodeBonus, auraBonus,
@@ -90,7 +91,7 @@ export default function WavePreview() {
                 <div className="sp-tower">
                   <div className="sp-row">
                     <span>塔</span>
-                    <b style={{ color: td.color }}>{td.icon} {td.name}</b>
+                    <b style={{ color: td.color, display: 'inline-flex', alignItems: 'center', gap: 5 }}><Ico name={towerIcon(td.kind)} color={td.color} size={14} />{td.name}</b>
                   </div>
                   <div className="sp-row"><span>等级</span><b>{tower.level} / 3</b></div>
                   <div className="sp-row">

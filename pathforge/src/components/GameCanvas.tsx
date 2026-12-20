@@ -1,13 +1,11 @@
-// Canvas 渲染：从 store 的 game 对象直接读数据，rAF 每帧重画。
+// Canvas 渲染：草地背景 + 手绘矢量塔/怪 + 开火与受击动画
 import { useEffect, useRef } from 'react';
 import { useGame, readFrame } from '../store/gameStore';
-import {
-  CELL, CellType, COLS, H, ROWS, W, type Pt,
-} from '../game/types';
-import { CELL_COLOR, CELL_GRID_LINE } from '../game/terrain';
+import { CELL, CellType, COLS, H, ROWS, W, type Pt } from '../game/types';
 import { TOWER_BY_KIND, towerRangeAt } from '../game/towers';
 import { ENEMY_BY_KIND } from '../game/enemies';
 import { wouldBlock } from '../game/engine';
+import { drawGrass, drawTerrain, drawTower, drawEnemy } from '../game/art';
 
 interface Props {
   onCellClick: (x: number, y: number) => void;
@@ -64,118 +62,37 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
     const sel = selRef.current;
     const hov = hoverRef.current;
 
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#020617';
-    ctx.fillRect(0, 0, W, H);
+    // ---- 草地底 ----
+    drawGrass(ctx, W, H);
 
-    // ---- 格子 ----
+    // ---- 可通行区域（踩出来的土路）----
+    ctx.save();
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
         const c = f.grid[y][x];
-        const px = x * CELL;
-        const py = y * CELL;
-        ctx.fillStyle = CELL_COLOR[c.type] || '#0f172a';
-        ctx.fillRect(px, py, CELL, CELL);
+        if (c.type === CellType.Empty) continue;
+        if (c.type === CellType.Wall || c.type === CellType.Tower) continue;
+        ctx.fillStyle = 'rgba(150,130,90,0.20)';
+        ctx.beginPath();
+        ctx.roundRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2, 7);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
 
-        if (c.type === CellType.Swamp) {
-          ctx.fillStyle = 'rgba(74,222,128,0.25)';
-          for (let i = 0; i < 3; i++) {
-            ctx.beginPath();
-            ctx.arc(px + 10 + i * 10, py + 20 + (i % 2 ? 6 : -4), 3, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-        if (c.type === CellType.Conveyor) {
-          const off = (f.time * 60) % 16;
-          ctx.strokeStyle = 'rgba(34,211,238,0.7)';
-          ctx.lineWidth = 2;
-          for (let i = -1; i < 3; i++) {
-            const ax = px + 6 + i * 13 + off;
-            if (ax < px + 2 || ax > px + CELL - 4) continue;
-            ctx.beginPath();
-            ctx.moveTo(ax, py + 14);
-            ctx.lineTo(ax + 5, py + 20);
-            ctx.lineTo(ax, py + 26);
-            ctx.stroke();
-          }
-        }
-        if (c.type === CellType.Spike) {
-          ctx.fillStyle = 'rgba(248,113,113,0.75)';
-          for (let i = 0; i < 3; i++) {
-            for (let j = 0; j < 3; j++) {
-              ctx.beginPath();
-              ctx.moveTo(px + 8 + i * 12, py + 8 + j * 12);
-              ctx.lineTo(px + 12 + i * 12, py + 14 + j * 12);
-              ctx.lineTo(px + 16 + i * 12, py + 8 + j * 12);
-              ctx.fill();
-            }
-          }
-        }
-        if (c.type === CellType.Node) {
-          const pulse = 0.5 + 0.5 * Math.sin(f.time * 3);
-          ctx.fillStyle = `rgba(251,191,36,${0.25 + pulse * 0.3})`;
-          ctx.beginPath();
-          ctx.arc(px + CELL / 2, py + CELL / 2, 10 + pulse * 3, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#fbbf24';
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
-        if (c.type === CellType.Portal) {
-          const cx = px + CELL / 2;
-          const cy = py + CELL / 2;
-          const t = f.time * 2;
-          ctx.strokeStyle = '#c4b5fd';
-          ctx.lineWidth = 2;
-          for (let k = 0; k < 3; k++) {
-            ctx.beginPath();
-            ctx.arc(cx, cy, 6 + k * 4, t + k * 1.2, t + k * 1.2 + Math.PI * 1.2);
-            ctx.stroke();
-          }
-          if (c.portalGroup != null) {
-            ctx.fillStyle = 'rgba(196,181,253,0.9)';
-            ctx.font = 'bold 9px monospace';
-            ctx.textAlign = 'center';
-            ctx.fillText(String.fromCharCode(65 + (c.portalGroup % 26)), cx, py + 11);
-          }
-        }
-        if (c.type === CellType.Spawn) {
-          ctx.fillStyle = 'rgba(255,255,255,0.85)';
-          ctx.font = 'bold 18px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('▼', px + CELL / 2, py + CELL / 2);
-        }
-        if (c.type === CellType.Base) {
-          ctx.fillStyle = 'rgba(255,255,255,0.9)';
-          ctx.font = 'bold 18px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('★', px + CELL / 2, py + CELL / 2);
-        }
+    // ---- 地形装饰 ----
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const c = f.grid[y][x];
+        if (c.type === CellType.Empty) continue;
+        drawTerrain(ctx, c.type, x, y, f.time, c.portalGroup);
       }
     }
 
-    // ---- 网格线 ----
-    ctx.strokeStyle = CELL_GRID_LINE;
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= COLS; x++) {
-      ctx.beginPath();
-      ctx.moveTo(x * CELL + 0.5, 0);
-      ctx.lineTo(x * CELL + 0.5, H);
-      ctx.stroke();
-    }
-    for (let y = 0; y <= ROWS; y++) {
-      ctx.beginPath();
-      ctx.moveTo(0, y * CELL + 0.5);
-      ctx.lineTo(W, y * CELL + 0.5);
-      ctx.stroke();
-    }
-
-    // ---- 路径 ----
+    // ---- 行进路径（淡色土黄点线）----
     if (f.path && f.path.length > 1) {
-      ctx.strokeStyle = 'rgba(250,204,21,0.5)';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(120,95,60,0.30)';
+      ctx.lineWidth = 10;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -187,9 +104,10 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
         else ctx.lineTo(cx, cy);
       }
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(253,224,71,0.95)';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 6]);
+
+      ctx.strokeStyle = 'rgba(245,235,205,0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 8]);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -203,8 +121,8 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
       const highlight = (sel && sel.x === t.x && sel.y === t.y)
         || (hov && hov.x === t.x && hov.y === t.y);
       if (highlight) {
-        ctx.fillStyle = 'rgba(148,163,184,0.10)';
-        ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(cx, cy, towerRangeAt(t.kind, t.level) * CELL, 0, Math.PI * 2);
@@ -213,92 +131,44 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
       }
       if (t.kind === 'aura') {
         const pulse = 0.5 + 0.5 * Math.sin(f.time * 2 + t.id);
-        ctx.strokeStyle = `rgba(251,191,36,${0.3 + pulse * 0.3})`;
+        ctx.strokeStyle = `rgba(245,197,66,${0.28 + pulse * 0.3})`;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(cx, cy, towerRangeAt('aura', t.level) * CELL, 0, Math.PI * 2);
         ctx.stroke();
       }
-      ctx.fillStyle = def.color;
-      ctx.beginPath();
-      ctx.roundRect(t.x * CELL + 5, t.y * CELL + 5, CELL - 10, CELL - 10, 6);
-      ctx.fill();
-      ctx.fillStyle = '#0b1220';
-      ctx.font = 'bold 15px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(def.icon, cx, cy + 1);
-      for (let i = 0; i < t.level; i++) {
-        ctx.fillStyle = '#fbbf24';
-        ctx.beginPath();
-        ctx.arc(t.x * CELL + 8 + i * 6, t.y * CELL + CELL - 7, 2, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      drawTower(ctx, t.kind, cx, cy, t.level, t.firePulse ?? 0, f.time);
     }
 
     // ---- 怪物 ----
     for (const e of f.enemies) {
       const def = ENEMY_BY_KIND.get(e.kind);
       if (!def) continue;
-      if (e.invisible) ctx.globalAlpha = 0.45;
+      if (e.invisible) ctx.globalAlpha = 0.5;
+      drawEnemy(ctx, e, def.radius, def.color, f.time);
 
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.beginPath();
-      ctx.ellipse(e.px, e.py + 4, def.radius * 0.9, def.radius * 0.45, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = e.flash > 0.1 ? '#ffffff' : def.color;
-      ctx.beginPath();
-      ctx.arc(e.px, e.py, def.radius, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (e.shield > 0) {
-        ctx.strokeStyle = 'rgba(147,197,253,0.85)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(e.px, e.py, def.radius + 3, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      if (e.slowFactor < 1) {
-        ctx.strokeStyle = '#67e8f9';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(e.px, e.py, def.radius + 2.5, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      if (e.poisonUntil > f.time) {
-        ctx.fillStyle = 'rgba(163,230,53,0.55)';
-        ctx.beginPath();
-        ctx.arc(e.px, e.py - def.radius - 4, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if (e.flying) {
-        ctx.strokeStyle = 'rgba(34,211,238,0.7)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(e.px, e.py, def.radius + 4, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      if (e.kind === 'healer') {
-        ctx.fillStyle = '#22c55e';
-        ctx.font = 'bold 12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('+', e.px, e.py - def.radius - 6);
-      }
-
+      // 血条
       if (e.hp < e.maxHp || e.shield > 0) {
         const bw = def.radius * 2.4;
         const pct = Math.max(0, e.hp / e.maxHp);
-        ctx.fillStyle = 'rgba(0,0,0,0.65)';
-        ctx.fillRect(e.px - bw / 2, e.py - def.radius - 10, bw, 4);
-        ctx.fillStyle = pct > 0.5 ? '#22c55e' : pct > 0.25 ? '#fbbf24' : '#ef4444';
-        ctx.fillRect(e.px - bw / 2, e.py - def.radius - 10, bw * pct, 4);
+        ctx.fillStyle = 'rgba(20,20,20,0.55)';
+        ctx.beginPath();
+        ctx.roundRect(e.px - bw / 2, e.py - def.radius - 12, bw, 4, 2);
+        ctx.fill();
+        ctx.fillStyle = pct > 0.5 ? '#6dbf4b' : pct > 0.25 ? '#e0b93c' : '#d9534f';
+        ctx.beginPath();
+        ctx.roundRect(e.px - bw / 2, e.py - def.radius - 12, Math.max(0, bw * pct), 4, 2);
+        ctx.fill();
         if (e.maxShield > 0) {
           const sp = Math.max(0, e.shield / e.maxShield);
-          ctx.fillStyle = 'rgba(0,0,0,0.65)';
-          ctx.fillRect(e.px - bw / 2, e.py - def.radius - 15, bw, 3);
-          ctx.fillStyle = '#93c5fd';
-          ctx.fillRect(e.px - bw / 2, e.py - def.radius - 15, bw * sp, 3);
+          ctx.fillStyle = 'rgba(20,20,20,0.55)';
+          ctx.beginPath();
+          ctx.roundRect(e.px - bw / 2, e.py - def.radius - 17, bw, 3, 1.5);
+          ctx.fill();
+          ctx.fillStyle = '#9dc4e8';
+          ctx.beginPath();
+          ctx.roundRect(e.px - bw / 2, e.py - def.radius - 17, Math.max(0, bw * sp), 3, 1.5);
+          ctx.fill();
         }
       }
       ctx.globalAlpha = 1;
@@ -313,9 +183,13 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
         ctx.beginPath();
         ctx.arc(x, y, p.size ?? 3, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
       } else {
         ctx.strokeStyle = p.color;
         ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(x - (p.tx - p.x) * 0.12, y - (p.ty - p.y) * 0.12);
@@ -328,8 +202,9 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
       ctx.globalAlpha = Math.max(0, b.t);
       ctx.strokeStyle = b.color;
       ctx.lineWidth = b.width;
+      ctx.lineCap = 'round';
       ctx.shadowColor = b.color;
-      ctx.shadowBlur = 8;
+      ctx.shadowBlur = 10;
       ctx.beginPath();
       ctx.moveTo(b.x1, b.y1);
       if (b.jitter) for (const j of b.jitter) ctx.lineTo(j.x, j.y);
@@ -339,14 +214,31 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
       ctx.globalAlpha = 1;
     }
 
-    // ---- 爆炸 ----
+    // ---- 爆炸/命中环 ----
     for (const ef of f.effects) {
+      const t = 1 - ef.t;
       ctx.strokeStyle = ef.color;
-      ctx.globalAlpha = 1 - ef.t;
-      ctx.lineWidth = 3;
+      ctx.globalAlpha = Math.max(0, 1 - ef.t);
+      ctx.lineWidth = 3 * (1 - ef.t) + 0.8;
       ctx.beginPath();
       ctx.arc(ef.x, ef.y, ef.r, 0, Math.PI * 2);
       ctx.stroke();
+      // 内圈填充，像水花
+      ctx.fillStyle = ef.color;
+      ctx.globalAlpha = Math.max(0, (1 - ef.t) * 0.22);
+      ctx.beginPath();
+      ctx.arc(ef.x, ef.y, ef.r * 0.75, 0, Math.PI * 2);
+      ctx.fill();
+      // 碎屑
+      ctx.globalAlpha = Math.max(0, 1 - ef.t);
+      for (let i = 0; i < 5; i++) {
+        const a = (Math.PI * 2 * i) / 5 + t * 2.5;
+        const d = ef.r * (0.8 + (i % 2) * 0.35);
+        ctx.fillStyle = ef.color;
+        ctx.beginPath();
+        ctx.arc(ef.x + Math.cos(a) * d, ef.y + Math.sin(a) * d, 2 * (1 - ef.t) + 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.globalAlpha = 1;
     }
 
@@ -355,32 +247,36 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
       const px = hov.x * CELL;
       const py = hov.y * CELL;
       let ok = true;
-      let color = 'rgba(74,222,128,0.9)';
+      let color = 'rgba(120,200,90,0.95)';
       if (mode.kind === 'terrain') {
         const c = f.grid[hov.y]?.[hov.x];
         const buildable = c && (c.type === CellType.Empty || c.type === CellType.Swamp);
         ok = !!buildable && !wouldBlock(useGame.getState().game, hov.x, hov.y, mode.cell);
-        color = ok ? 'rgba(74,222,128,0.9)' : 'rgba(248,113,113,0.95)';
+        color = ok ? 'rgba(120,200,90,0.95)' : 'rgba(214,83,79,0.95)';
       } else if (mode.kind === 'tower') {
         const c = f.grid[hov.y]?.[hov.x];
         ok = !!c && c.type === CellType.Empty;
-        color = ok ? 'rgba(74,222,128,0.9)' : 'rgba(248,113,113,0.95)';
+        color = ok ? 'rgba(120,200,90,0.95)' : 'rgba(214,83,79,0.95)';
       } else {
         const c = f.grid[hov.y]?.[hov.x];
         ok = !!c && c.type !== CellType.Empty && c.type !== CellType.Spawn && c.type !== CellType.Base;
-        color = ok ? 'rgba(251,191,36,0.95)' : 'rgba(148,163,184,0.6)';
+        color = ok ? 'rgba(224,185,60,0.95)' : 'rgba(200,200,200,0.6)';
       }
       ctx.strokeStyle = color;
       ctx.lineWidth = 2.5;
-      ctx.strokeRect(px + 1, py + 1, CELL - 2, CELL - 2);
-      ctx.fillStyle = color.replace('0.9', '0.18').replace('0.95', '0.18');
-      ctx.fillRect(px, py, CELL, CELL);
+      ctx.beginPath();
+      ctx.roundRect(px + 1.5, py + 1.5, CELL - 3, CELL - 3, 6);
+      ctx.stroke();
+      ctx.fillStyle = color.replace(/0\.9\d?\)/, '0.18)');
+      ctx.beginPath();
+      ctx.roundRect(px, py, CELL, CELL, 7);
+      ctx.fill();
 
       if (mode.kind === 'tower' && ok) {
         const def = TOWER_BY_KIND.get(mode.tower);
         if (def) {
-          ctx.fillStyle = 'rgba(56,189,248,0.09)';
-          ctx.strokeStyle = 'rgba(56,189,248,0.5)';
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.strokeStyle = 'rgba(255,255,255,0.55)';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.arc(px + CELL / 2, py + CELL / 2, def.range * CELL, 0, Math.PI * 2);
@@ -392,26 +288,28 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
 
     // ---- 选中格 ----
     if (sel) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
       ctx.lineWidth = 2;
-      ctx.strokeRect(sel.x * CELL + 1.5, sel.y * CELL + 1.5, CELL - 3, CELL - 3);
+      ctx.beginPath();
+      ctx.roundRect(sel.x * CELL + 1.5, sel.y * CELL + 1.5, CELL - 3, CELL - 3, 6);
+      ctx.stroke();
     }
 
     // ---- 红闪 ----
     if (f.flash > 0.01) {
-      ctx.fillStyle = `rgba(239,68,68,${f.flash * 0.28})`;
+      ctx.fillStyle = `rgba(190,60,50,${f.flash * 0.22})`;
       ctx.fillRect(0, 0, W, H);
     }
 
     // ---- 暂停遮罩 ----
     if (f.paused) {
-      ctx.fillStyle = 'rgba(2,6,23,0.35)';
+      ctx.fillStyle = 'rgba(30,40,30,0.35)';
       ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = 'rgba(226,232,240,0.9)';
-      ctx.font = 'bold 20px sans-serif';
+      ctx.fillStyle = 'rgba(245,240,225,0.95)';
+      ctx.font = 'bold 19px ui-sans-serif, system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('已暂停 · 按空格继续', W / 2, H / 2);
+      ctx.fillText('已暂停 · 空格继续', W / 2, H / 2);
     }
   }
 
@@ -438,7 +336,7 @@ export default function GameCanvas({ onCellClick, onCellRightClick }: Props) {
         display: 'block',
         borderRadius: 12,
         cursor: 'crosshair',
-        boxShadow: '0 12px 40px rgba(0,0,0,0.55)',
+        boxShadow: '0 12px 34px rgba(20,40,20,0.35)',
       }}
     />
   );
