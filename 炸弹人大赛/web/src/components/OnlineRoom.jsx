@@ -8,9 +8,11 @@
 //   只有进入 playing 之后才允许拉取对手代码，且只允许两位参赛者。
 import { useEffect, useRef, useState } from 'react';
 import { callAuth, getToken, getUser, saveUser } from '../cloud.js';
-import CodeEditor from './CodeEditor.jsx';
+
 import { DEFAULT_CODE } from '../starters.js';
 import { checkCode } from '@shared/game.js';
+import { lazy, Suspense } from 'react';
+const CodeEditor = lazy(() => import('./CodeEditor.jsx'));
 
 const POLL_MS = 1500;
 
@@ -285,7 +287,7 @@ export default function OnlineRoom({ game = 'bomb', onStart }) {
             <b>你的代码</b>
             <span className="muted small">改动会自动同步到云端 · 双方都点准备后才能开始</span>
           </div>
-          <CodeEditor value={code} onChange={(v) => setCode(v ?? '')} height="300px" />
+          <Suspense fallback={<div className="editor-loading">编辑器加载中…</div>}><CodeEditor value={code} onChange={(v) => setCode(v ?? '')} height="300px" /></Suspense>
           {errors.length > 0 ? (
             <div className="errors">
               {errors.map((e, i) => (

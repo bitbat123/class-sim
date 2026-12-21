@@ -11,5 +11,14 @@
     <script type="module" src="/src/main.tsx"></script>
     <script src="./feedback.js" defer></script>
     <script src="./notify.js" defer></script>
+<script>
+  // 注册 Service Worker：装好一次后，后续访问直接读本地缓存
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+    });
+  }
+</script>
+
 </body>
 </html>

@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, lazy, Suspense } from 'react';
 import { STARTERS, DEFAULT_CODE } from './starters.js';
 import { BASELINES } from '@shared/baselines.js';
 import { runLocalMatch, SPEED_MS } from './localMatch.js';
 import { checkCode } from '@shared/game.js';
-import CodeEditor from './components/CodeEditor.jsx';
+const CodeEditor = lazy(() => import('./components/CodeEditor.jsx'));
 import Board from './components/Board.jsx';
 import OnlineRoom from './components/OnlineRoom.jsx';
 import OnlinePlay from './components/OnlinePlay.jsx';
@@ -135,7 +135,7 @@ export default function App() {
             每回合调用一次 <code>void main()</code>，单次运行超过 <b>50ms</b> 判超时。
           </div>
 
-          <CodeEditor value={code} onChange={setCode} height="440px" />
+          <Suspense fallback={<div className="editor-loading">编辑器加载中…</div>}><CodeEditor value={code} onChange={setCode} height="440px" /></Suspense>
 
           {errors.length > 0 ? (
             <div className="errors">

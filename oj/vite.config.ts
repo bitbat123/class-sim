@@ -7,6 +7,10 @@ export default defineConfig({
   plugins: [react()],
   server: { port: 5260 },
   build: {
+    modulePreload: {
+      // 大块依赖（CloudBase / Monaco）不预加载：先让页面画出来，用到时再拉
+      resolveDependencies: (f, deps) => deps.filter((d) => !/cloudbase|monaco|katex|hljs/i.test(d)),
+    },
     // GitHub Pages 的 CDN 在国内会被限速到几 KB/s。
     // 单个 1.5MB 文件要拉十几分钟 → 页面打不开。
     // 拆成多个小 chunk：浏览器可以**并行**下载，总耗时大幅缩短。

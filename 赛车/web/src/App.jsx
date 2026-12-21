@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, lazy, Suspense } from 'react';
 import { STARTERS, DEFAULT_CODE } from './starters.js';
 import { runLocalRace, SPEED_MS } from './localRace.js';
 import { checkCode } from '@shared/game.js';
 import { BASELINES } from '@shared/baselines.js';
-import CodeEditor from './components/CodeEditor.jsx';
+const CodeEditor = lazy(() => import('./components/CodeEditor.jsx'));
 import Track from './components/Track.jsx';
 import DocsPanel from './components/DocsPanel.jsx';
 import { CAR_API } from './apiData.js';
@@ -113,7 +113,7 @@ export default function App() {
             每帧调用一次 <code>void main()</code>，单次超过 <b>50ms</b> 判超时。
           </div>
 
-          <CodeEditor value={code} onChange={setCode} height="430px" />
+          <Suspense fallback={<div className="editor-loading">编辑器加载中…</div>}><CodeEditor value={code} onChange={setCode} height="430px" /></Suspense>
 
           {errors.length > 0
             ? <div className="errors">{errors.map((e, i) => <div key={i}>第 {e.line} 行：{e.message}</div>)}</div>
