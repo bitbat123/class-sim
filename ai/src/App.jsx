@@ -4,7 +4,7 @@ import { renderMarkdown } from './markdown.js';
 
 /**
  * AI 对话页
- * - 20 个模型平铺，带价格
+ * - 13 个模型平铺，带价格
  * - 买不起的模型灰掉
  * - 青铜/棕名进来看到「没有权限」
  * - 显示今日剩余点数
@@ -26,7 +26,7 @@ export default function App() {
   const [me, setMe] = useState(null);
   const [quota, setQuota] = useState(null);        // { tier, tierLabel, limit, used, left, canUseAi, unlimited }
   const [models, setModels] = useState([]);
-  const [modelId, setModelId] = useState('bb20high');
+  const [modelId, setModelId] = useState('');
   const [messages, setMessages] = useState([]);    // { role, content, at, cost? }
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,7 +41,14 @@ export default function App() {
   const loadQuota = useCallback(async () => {
     const r = await callAuth('aiModels', {});
     if (!r.ok) { setErr(r.message); return null; }
-    setModels(r.models || []);
+    const list = r.models || [];
+    setModels(list);
+    // 模型清单更新后旧的选中 id 可能已不存在：自动落到第一个买得起的模型
+    setModelId((cur) => {
+      if (list.some((m) => m.id === cur)) return cur;
+      const first = list.find((m) => m.affordable) || list[0];
+      return first ? first.id : cur;
+    });
     setQuota({
       tier: r.tier, tierLabel: r.tierLabel, limit: r.limit,
       used: r.used, left: r.left, canUseAi: r.canUseAi, unlimited: r.unlimited,
