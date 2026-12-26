@@ -235,6 +235,69 @@ button { cursor: pointer; }
 .msg-body th, .msg-body td { border: 1px solid var(--c-border); padding: 5px 9px; }
 .msg-body a { color: var(--c-accent); }
 .msg-body hr { border: none; border-top: 1px solid var(--c-border); margin: 14px 0; }
+.msg-body img { max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--c-border); display: block; margin: 12px 0; }
+
+/* 代码块（highlight.js） */
+.msg-body .hl-block {
+  background: var(--c-code); border: 1px solid var(--c-border);
+  border-radius: 10px; overflow: hidden; margin: 12px 0;
+}
+.msg-body .hl-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 12px; background: #ecebe8;
+  border-bottom: 1px solid var(--c-border);
+  font-size: 11px;
+}
+.msg-body .hl-lang {
+  color: var(--c-muted); font-family: ui-monospace, Consolas, monospace;
+  letter-spacing: .4px; text-transform: lowercase;
+}
+.msg-body .hl-copy {
+  margin-left: auto; background: transparent; border: 1px solid var(--c-border);
+  color: var(--c-muted); border-radius: 5px; padding: 1px 8px;
+  font: inherit; font-size: 10.5px; cursor: pointer; line-height: 1.5;
+}
+.msg-body .hl-copy:hover { border-color: var(--c-accent); color: var(--c-accent); background: var(--c-accent-weak); }
+.msg-body .hl-pre {
+  margin: 0 !important; border: 0 !important; border-radius: 0 !important;
+  background: transparent !important; padding: 11px 14px !important;
+}
+.msg-body .hl-pre code {
+  background: transparent !important; border: 0 !important; padding: 0 !important;
+  font-size: 12.5px; line-height: 1.7; color: var(--c-text);
+}
+.msg-body .hljs-keyword,
+.msg-body .hljs-selector-tag,
+.msg-body .hljs-built_in { color: #cf222e; font-weight: 600; }
+.msg-body .hljs-string,
+.msg-body .hljs-attr { color: #0a3069; }
+.msg-body .hljs-comment,
+.msg-body .hljs-quote { color: #6e7781; font-style: italic; }
+.msg-body .hljs-number,
+.msg-body .hljs-literal { color: #0550ae; }
+.msg-body .hljs-title,
+.msg-body .hljs-function,
+.msg-body .hljs-title.function_ { color: #8250df; }
+.msg-body .hljs-type,
+.msg-body .hljs-class .hljs-title { color: #953800; }
+.msg-body .hljs-variable,
+.msg-body .hljs-name { color: var(--c-text); }
+.msg-body .hljs-meta,
+.msg-body .hljs-preprocessor { color: #8250df; }
+.msg-body .hljs-params { color: var(--c-text); }
+.msg-body .hljs-symbol,
+.msg-body .hljs-bullet { color: #0550ae; }
+.msg-body .hljs-addition { color: #116329; }
+.msg-body .hljs-deletion { color: #82071e; }
+
+/* KaTeX 数学公式 */
+.msg-body .katex { font-size: 1.04em; color: var(--c-text); }
+.msg-body .katex-display {
+  margin: 14px 0; overflow-x: auto; overflow-y: hidden; padding: 4px 0;
+}
+.msg-body .katex-display > .katex { display: block; text-align: center; }
+.msg-body .katex .frac-line { border-bottom-color: var(--c-text); }
+.msg-body .katex .sqrt > .sqrt-line { border-top-color: var(--c-text); }
 
 /* 思考中 */
 .thinking { display: flex; align-items: center; gap: 6px; color: var(--c-muted); font-size: 13px; padding: 4px 0; }

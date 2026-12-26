@@ -296,6 +296,20 @@ export default function App() {
     setSidebarOpen(false);
   };
 
+  // Markdown 代码块里的「复制」按钮
+  const onBodyClick = (e) => {
+    const btn = e.target.closest ? e.target.closest('.hl-copy') : null;
+    if (!btn) return;
+    const code = decodeURIComponent(btn.getAttribute('data-copy') || '');
+    try {
+      navigator.clipboard.writeText(code).then(() => {
+        const old = btn.textContent || '复制';
+        btn.textContent = '已复制';
+        setTimeout(() => { btn.textContent = old; }, 1200);
+      }).catch(() => {});
+    } catch { /* 忽略 */ }
+  };
+
   // ---- 渲染 ----
   if (checking) {
     return (
@@ -465,6 +479,7 @@ export default function App() {
                     </div>
                     <div
                       className="msg-body"
+                      onClick={onBodyClick}
                       dangerouslySetInnerHTML={{ __html: renderMarkdown(m.content) }}
                     />
                     {m.truncated && (
