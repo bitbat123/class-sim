@@ -397,7 +397,7 @@ const panel: React.CSSProperties = {
   width: 'min(560px, 94vw)', maxHeight: '88vh', overflow: 'auto',
   background: '#0f172a', border: '1px solid rgba(148,163,184,.22)',
   borderRadius: 16, padding: 20, color: '#e2e8f0',
-  fontFamily: "'Segoe UI','PingFang SC',system-ui,sans-serif",
+  fontFamily: "'Noto Sans SC', 'Segoe UI','PingFang SC',system-ui,sans-serif",
   boxShadow: '0 24px 80px rgba(0,0,0,.7)',
 };
 const card: React.CSSProperties = {

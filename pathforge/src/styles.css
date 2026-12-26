@@ -21,7 +21,7 @@ body {
     repeating-linear-gradient(0deg, rgba(120,100,70,0.035) 0 2px, transparent 2px 4px),
     var(--bg);
   color: var(--text);
-  font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  font-family: 'Noto Sans SC', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
 }

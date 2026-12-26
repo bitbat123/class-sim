@@ -48,7 +48,7 @@ export default function ModeGate({
       padding: '40px 20px', boxSizing: 'border-box',
       background: 'radial-gradient(900px 480px at 20% 10%, #132030, #080f16 70%)',
       color: '#e2e8f0',
-      fontFamily: "'Segoe UI','PingFang SC',system-ui,sans-serif",
+      fontFamily: "'Noto Sans SC', 'Segoe UI','PingFang SC',system-ui,sans-serif",
     }}>
       <div style={{ textAlign: 'center' }}>
         <h1 style={{ margin: '0 0 8px', fontSize: 26, letterSpacing: 0.5 }}>{title}</h1>

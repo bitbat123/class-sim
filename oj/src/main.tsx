@@ -7,7 +7,7 @@ style.textContent = `
   * { box-sizing: border-box; }
   html, body, #root { margin: 0; padding: 0; min-height: 100vh; }
   body {
-    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+    font-family: 'Noto Sans SC', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
     background: #080f16;
     color: #e6f4ea;
     -webkit-font-smoothing: antialiased;

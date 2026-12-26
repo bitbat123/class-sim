@@ -40,11 +40,14 @@ export interface Background {
   layers: BgLayer[];
 }
 
+// 全站统一字体：Noto Sans SC（Google Fonts）
+// 四个“字体风格”选项都指向它，避免旧设置把字体切回别的
+const NOTO = "'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif";
 export const FONTS: Record<string, string> = {
-  sans: "'Segoe UI','PingFang SC','Microsoft YaHei',system-ui,sans-serif",
-  serif: "Georgia,'Times New Roman','Songti SC',SimSun,serif",
-  mono: "'JetBrains Mono','Cascadia Code',Consolas,monospace",
-  system: "system-ui,-apple-system,'Segoe UI',sans-serif",
+  sans: NOTO,
+  serif: NOTO,
+  mono: NOTO,
+  system: NOTO,
 };
 
 /** 10 套预设 */

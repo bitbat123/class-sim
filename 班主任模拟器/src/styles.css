@@ -9,7 +9,7 @@
   --accent2: #06b6d4;
   --gold: #fbbf24;
   --danger: #ef4444;
-  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  font-family: 'Noto Sans SC', 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
   color: var(--text);
   background: radial-gradient(1200px 600px at 10% -10%, var(--bg-glow1, #1e1b4b) 0%, transparent 60%),
     radial-gradient(900px 500px at 110% 10%, var(--bg-glow2, #0c4a6e) 0%, transparent 60%), var(--bg);

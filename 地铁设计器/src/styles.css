@@ -16,7 +16,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  font-family: 'Noto Sans SC', 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -88,7 +88,7 @@ body {
 .click-layer { position: absolute; left: 24px; top: 24px; cursor: crosshair; }
 
 .metro-label {
-  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  font-family: 'Noto Sans SC', 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
   font-size: 13px; font-weight: 600; fill: #0f172a; user-select: none;
 }
 .metro-label.closed { fill: #94a3b8; text-decoration: line-through; }
