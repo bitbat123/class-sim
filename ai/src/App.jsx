@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { callAuth, callAi, getToken } from './cloud.js';
 import { renderMarkdown } from './markdown.js';
 
@@ -90,6 +90,10 @@ export default function App() {
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
   const [copied, setCopied] = useState(null);
+  const [convs, setConvs] = useState([]);      // 我的对话（最多 3 条）
+  const [convId, setConvId] = useState(0);      // 当前对话 id；0 = 还没发送的新对话
+  const [live, setLive] = useState(null);       // 流式生成中的 { content, reasoning }
+  const [notice, setNotice] = useState('');
   const listRef = useRef(null);
   const taRef = useRef(null);
   const timerRef = useRef(null);
@@ -123,12 +127,20 @@ export default function App() {
         if (!r.ok) return;
         setMe(r.username);
         await loadQuota();
-        // 载入最近历史
-        const h = await callAuth('aiHistory', {});
-        if (h.ok && h.history?.length) {
-          setMessages(h.history.map((x) => ({
-            role: x.role, content: x.content, at: x.at,
-          })));
+        // 载入我的对话列表（最多 3 条）+ 最近一条对话的历史
+        const c = await callAuth('aiConvs', {});
+        if (c.ok) {
+          const list = c.convs || [];
+          setConvs(list);
+          if (list.length) {
+            setConvId(list[0].id);
+            const h = await callAuth('aiHistory', { convId: list[0].id });
+            if (h.ok && h.history?.length) {
+              setMessages(h.history.map((x) => ({
+                role: x.role, content: x.content, at: x.at,
+              })));
+            }
+          }
         }
       })
       .catch(() => {})
@@ -173,11 +185,6 @@ export default function App() {
 
   const currentModel = models.find((m) => m.id === modelId) || models[0];
 
-  const userMessages = useMemo(
-    () => messages.map((m, i) => ({ m, i })).filter((x) => x.m.role === 'user'),
-    [messages],
-  );
-
   // ---- 发送 ----
   const send = async (textOverride, modelOverride) => {
     const text = (textOverride ?? input).trim();
@@ -191,6 +198,7 @@ export default function App() {
 
     setBusy(true);
     setErr(null);
+    setNotice('');
     setLastFailed(null);
     setElapsed(0);
     setModelMenuOpen(false);
@@ -206,7 +214,23 @@ export default function App() {
       setElapsed(Math.round((Date.now() - started) / 1000));
     }, 1000);
 
+    let stopPoll = false;
     try {
+      // 0. 还没选定对话（点了「新对话」）→ 先建一条；已满 3 条会自动删掉最早的一条
+      let useConvId = convId;
+      if (!useConvId) {
+        const c = await callAuth('aiConvCreate', {});
+        if (!c.ok) {
+          setErr(c.message);
+          setMessages((m) => m.slice(0, -1));
+          return;
+        }
+        useConvId = c.conv.id;
+        setConvId(useConvId);
+        if (c.convs) setConvs(c.convs);
+        if (c.dropped) setNotice(`最多保存 3 条对话，已删除最早的一条「${c.dropped.title}」`);
+      }
+
       // 1. 扣点
       const ded = await callAuth('aiDeduct', { modelId: useModelId });
       if (!ded.ok) {
@@ -215,12 +239,36 @@ export default function App() {
         return;
       }
 
-      // 2. 调模型
-      const r = await callAi('chat', {
+      // 2. 流式调模型：云端 chat 一边生成一边写进度，这里每 600ms 轮询已生成的部分
+      const streamId = `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+      setLive({ content: '', reasoning: '' });
+      const chatPromise = callAi('chat', {
         model: model.id,
         effort: model.effort,
         input: text,
+        convId: useConvId,
+        streamId,
       });
+      const polling = (async () => {
+        while (!stopPoll) {
+          await new Promise((res) => setTimeout(res, 600));
+          if (stopPoll) break;
+          try {
+            const p = await callAi('chatPoll', { streamId });
+            if (p && p.ok && p.found) {
+              setLive({ content: p.content || '', reasoning: p.reasoning || '' });
+            }
+          } catch { /* 轮询失败忽略，下一轮再试 */ }
+        }
+      })();
+      let r;
+      try {
+        r = await chatPromise;
+      } finally {
+        stopPoll = true;
+      }
+      await polling.catch(() => {});
+      setLive(null);
 
       if (!r.ok) {
         setErr(r.message + (r.timeout ? '（点击下方「重试」可以再试一次）' : ''));
@@ -244,11 +292,15 @@ export default function App() {
         truncated: r.finishReason === 'length',
       }]);
       await loadQuota();
+      const c2 = await callAuth('aiConvs', {});
+      if (c2.ok) setConvs(c2.convs || []);
     } catch (e) {
       setErr(e.message);
       setLastFailed({ input: text, modelId: useModelId });
       setMessages((m) => m.slice(0, -1));
     } finally {
+      stopPoll = true;
+      setLive(null);
       setBusy(false);
       if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
       taRef.current?.focus();
@@ -267,19 +319,57 @@ export default function App() {
     send(lastFailed.input, lastFailed.modelId);
   };
 
+  // ---- 多会话：新建 / 切换 / 删除（最多 3 条） ----
   const startNewChat = () => {
     if (busy) return;
-    if (messages.length === 0) { setSidebarOpen(false); return; }
-    setConfirmNew(true);
+    if (convId === 0 && messages.length === 0) { setSidebarOpen(false); return; }
+    if (convs.length >= 3) { setConfirmNew(true); return; }
+    doNewChat();
   };
 
-  const doNewChat = async () => {
-    await callAuth('aiClear', {});
+  const doNewChat = () => {
+    setConvId(0);
     setMessages([]);
     setErr(null);
+    setNotice('');
     setLastFailed(null);
     setConfirmNew(false);
     setSidebarOpen(false);
+  };
+
+  const openConv = async (id) => {
+    if (busy || id === convId) { setSidebarOpen(false); return; }
+    setConvId(id);
+    setMessages([]);
+    setErr(null);
+    setNotice('');
+    setLastFailed(null);
+    setSidebarOpen(false);
+    const h = await callAuth('aiHistory', { convId: id });
+    if (h.ok) {
+      setMessages((h.history || []).map((x) => ({ role: x.role, content: x.content, at: x.at })));
+    }
+  };
+
+  const removeConv = async (id, e) => {
+    if (e) e.stopPropagation();
+    if (busy) return;
+    if (!window.confirm('删除这条对话？删除后无法恢复。')) return;
+    const r = await callAuth('aiConvDelete', { id });
+    if (!r.ok) { setErr(r.message); return; }
+    const list = r.convs || [];
+    setConvs(list);
+    if (id === convId) {
+      if (list.length) {
+        setConvId(list[0].id);
+        setMessages([]);
+        const h = await callAuth('aiHistory', { convId: list[0].id });
+        if (h.ok) setMessages((h.history || []).map((x) => ({ role: x.role, content: x.content, at: x.at })));
+      } else {
+        setConvId(0);
+        setMessages([]);
+      }
+    }
   };
 
   const copyMessage = async (text, i) => {
@@ -288,12 +378,6 @@ export default function App() {
       setCopied(i);
       setTimeout(() => setCopied((c) => (c === i ? null : c)), 1500);
     } catch { /* 剪贴板不可用时忽略 */ }
-  };
-
-  const scrollToMessage = (i) => {
-    const el = document.getElementById(`chat-msg-${i}`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setSidebarOpen(false);
   };
 
   // Markdown 代码块里的「复制」按钮
@@ -384,15 +468,27 @@ export default function App() {
         </div>
 
         <div className="side-scroll">
-          <div className="side-label">最近提问</div>
-          {userMessages.length === 0 ? (
+          <div className="side-label">我的对话（最多 3 条）</div>
+          {convId === 0 && (
+            <div className="conv-draft">新对话（还没发送）</div>
+          )}
+          {convs.length === 0 ? (
             <p className="side-empty">还没有对话</p>
           ) : (
-            userMessages.slice(-6).reverse().map(({ m, i }) => (
-              <button key={i} className="side-item" onClick={() => scrollToMessage(i)} title={m.content}>
-                <Icon name="chat" size={14} />
-                <span>{m.content}</span>
-              </button>
+            convs.map((c) => (
+              <div key={c.id} className={`conv-item ${c.id === convId ? 'on' : ''}`}>
+                <button className="conv-open" onClick={() => openConv(c.id)} disabled={busy} title={c.title}>
+                  <Icon name="chat" size={14} />
+                  <span className="conv-title">{c.title}</span>
+                </button>
+                <button
+                  className="conv-del"
+                  onClick={(e) => removeConv(c.id, e)}
+                  title="删除这条对话"
+                  aria-label="删除这条对话"
+                  disabled={busy}
+                >×</button>
+              </div>
             ))
           )}
         </div>
@@ -509,11 +605,30 @@ export default function App() {
               <div className="msg assistant">
                 <div className="msg-avatar"><Icon name="spark" size={16} /></div>
                 <div className="msg-content">
-                  <div className="msg-head"><span className="msg-name">AI</span></div>
-                  <div className="thinking">
-                    <span className="dot" /><span className="dot" /><span className="dot" />
-                    <span>思考中… 已等待 {elapsed} 秒</span>
+                  <div className="msg-head">
+                    <span className="msg-name">AI</span>
+                    {live?.content ? <span className="msg-model">生成中…</span> : null}
                   </div>
+                  {live?.reasoning ? (
+                    <details className="think-box">
+                      <summary>思考过程（{live.reasoning.length} 字）</summary>
+                      <div className="think-text">{live.reasoning}</div>
+                    </details>
+                  ) : null}
+                  {live?.content ? (
+                    <div
+                      className="msg-body"
+                      dangerouslySetInnerHTML={{ __html: renderMarkdown(live.content) }}
+                    />
+                  ) : (
+                    <div className="thinking">
+                      <span className="dot" /><span className="dot" /><span className="dot" />
+                      <span>思考中… 已等待 {elapsed} 秒</span>
+                    </div>
+                  )}
+                  {live?.content ? (
+                    <div className="msg-foot"><span>正在生成… 已等待 {elapsed} 秒</span></div>
+                  ) : null}
                 </div>
               </div>
             )}
@@ -522,6 +637,7 @@ export default function App() {
 
         <div className="composer-wrap">
           <div className="composer-column">
+            {notice && <div className="chat-notice">{notice}</div>}
             {err && (
               <div className="chat-error">
                 <span>{err}</span>
@@ -609,10 +725,13 @@ export default function App() {
         <div className="modal-mask" onClick={() => setConfirmNew(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <h3>开始新对话？</h3>
-            <p>当前对话记录会被清空，且无法恢复。</p>
+            <p>
+              最多保存 3 条对话。继续新建会删除最早的一条
+              {convs.length >= 3 ? `「${convs[convs.length - 1].title}」` : ''}，删除后无法恢复。
+            </p>
             <div className="modal-actions">
               <button className="modal-btn" onClick={() => setConfirmNew(false)}>取消</button>
-              <button className="modal-btn primary" onClick={doNewChat}>清空并开始</button>
+              <button className="modal-btn primary" onClick={doNewChat}>删除最早并新建</button>
             </div>
           </div>
         </div>
