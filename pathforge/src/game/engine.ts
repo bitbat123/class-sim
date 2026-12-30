@@ -14,7 +14,7 @@ import {
   TOWER_BY_KIND, pickAllInRange, pickTarget, towerDamageAt, towerPoisonAt,
   towerRangeAt, towerSlowAt, upgradeCost,
 } from './towers';
-import { ENEMY_BY_KIND, makeEnemy } from './enemies';
+import { ENEMY_BY_KIND, makeEnemy, hpScale } from './enemies';
 import { LEVEL_BY_ID, DEFAULT_LEVEL, type LevelDef } from './levels';
 import { waveForLevel, WAVES } from './waves';
 
@@ -359,7 +359,7 @@ function updateWave(s: GameState, dt: number) {
   const remain: typeof s.spawnQueue = [];
   for (const q of s.spawnQueue) {
     if (q.at <= s.time - s.waveStart) {
-      const e = makeEnemy(s.nextId++, q.kind, s.wave, c.x, c.y);
+      const e = makeEnemy(s.nextId++, q.kind, s.wave, c.x, c.y, s.totalWaves);
       const routed = findPath(s.grid, spawn, findBase(s.grid));
       if (routed) e.route = routeFromPath(routed);
       s.enemies.push(e);
@@ -544,9 +544,9 @@ function killEnemy(s: GameState, e: Enemy) {
 
   if (e.kind === 'splitter') {
     for (let i = 0; i < 2; i++) {
-      const child = makeEnemy(s.nextId++, 'grunt', s.wave, e.px + (i === 0 ? -10 : 10), e.py);
+      const child = makeEnemy(s.nextId++, 'grunt', s.wave, e.px + (i === 0 ? -10 : 10), e.py, s.totalWaves);
       const gdef = ENEMY_BY_KIND.get('grunt')!;
-      child.hp = Math.round(gdef.hp * Math.pow(1.06, s.wave - 1) * 0.5);
+      child.hp = Math.round(gdef.hp * hpScale(s.wave, s.totalWaves) * 0.5);
       child.maxHp = child.hp;
       child.route = [];
       const sub = findPath(s.grid, { x: Math.floor(e.px / CELL), y: Math.floor(e.py / CELL) }, findBase(s.grid));

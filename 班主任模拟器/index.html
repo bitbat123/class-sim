@@ -11,10 +11,13 @@
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@100..900&display=swap" /></noscript>
     <link rel="stylesheet" href="./noto-sans-sc.css" />
     <script src="/hub-nav.js" defer></script>
+    <script>
+      // 提前应用站点皮肤（与主页共用 school-game-skin），避免首屏闪一下旧配色
+      try { var _sk = localStorage.getItem('school-game-skin'); if (_sk) document.documentElement.setAttribute('data-theme', _sk); } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
-    <script src="./ui-studio.js" defer></script>
 </body>
 </html>

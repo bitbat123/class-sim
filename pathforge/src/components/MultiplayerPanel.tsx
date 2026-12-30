@@ -62,6 +62,8 @@ export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: 
   const codeRef = useRef('');
   const lastFlushRef = useRef(0);
   const budgetRef = useRef(120);
+  // 已经进入过哪一局（code:levelId）。之前每次同步都调 onEnter → loadLevel，游戏每 600ms 被重置一次
+  const enteredRef = useRef('');
 
   roleRef.current = role;
   codeRef.current = code;
@@ -82,6 +84,7 @@ export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: 
     const r = await api('pfCreate', { levelId: 'l1' });
     setBusy(false);
     if (!r.ok) { setMsg(r.message || '创建失败'); return; }
+    enteredRef.current = '';
     setCode(r.code);
     setRole('host');
     setMsg('把房间号告诉对手');
@@ -94,6 +97,7 @@ export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: 
     const r = await api('pfJoin', { code: c });
     setBusy(false);
     if (!r.ok) { setMsg(r.message || '加入失败'); return; }
+    enteredRef.current = '';
     setCode(c);
     setRole('guest');
     setMsg('');
@@ -142,8 +146,14 @@ export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: 
       });
       if (res?.ok) {
         setRoom(res.room);
-        // 关卡已选定 → 进入游戏（房主也要进）
-        if (res.room?.status === 'playing') onEnter?.(res.room.levelId || '');
+        // 关卡已选定 → 进入游戏（房主也要进）。只进一次，不能每次同步都 loadLevel
+        if (res.room?.status === 'playing' && res.room.levelId) {
+          const key = `${res.room.code}:${res.room.levelId}`;
+          if (enteredRef.current !== key) {
+            enteredRef.current = key;
+            onEnter?.(res.room.levelId);
+          }
+        }
         // 收到放怪指令 → 注入引擎
         const pending = res.pendingSpawns || [];
         if (pending.length) {
@@ -163,7 +173,13 @@ export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: 
       const res = await api('pfSync', { code: c });
       if (res?.ok) {
         setRoom(res.room);
-        if (res.room?.status === 'playing') onEnter?.(res.room.levelId || '');
+        if (res.room?.status === 'playing' && res.room.levelId) {
+          const key = `${res.room.code}:${res.room.levelId}`;
+          if (enteredRef.current !== key) {
+            enteredRef.current = key;
+            onEnter?.(res.room.levelId);
+          }
+        }
       }
     }
   }, [api, game]);
@@ -191,6 +207,7 @@ export default function MultiplayerPanel({ api, me, onClose, onEnter, hidden }: 
 
   const leave = async () => {
     await api('pfLeave', { code });
+    enteredRef.current = '';
     setRole(null);
     setRoom(null);
     setCode('');

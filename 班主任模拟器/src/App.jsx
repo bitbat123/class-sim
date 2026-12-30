@@ -40,15 +40,21 @@ export default function App() {
   const [tab, setTab] = useState('students'); // students | exam
   const [selectedExam, setSelectedExam] = useState(null);
   const [popupExam, setPopupExam] = useState(null); // 全屏成绩弹窗
-  const [themeId, setThemeId] = useState(() => localStorage.getItem('theme') || 'nebula');
-  // 注：THEME_BY_ID 找不到时回退到第一套主题
+  // 与主页 / 子站共享的皮肤 key（school-game-skin），默认纸张
+  const [themeId, setThemeId] = useState(() => {
+    try {
+      const saved = localStorage.getItem('school-game-skin');
+      if (saved && THEME_BY_ID[saved]) return saved;
+    } catch { /* 忽略 */ }
+    return 'paper';
+  });
 
   useEffect(() => {
     const theme = THEME_BY_ID[themeId] || THEMES[0];
     const root = document.documentElement;
     root.dataset.theme = theme.id;
     Object.entries(theme.vars).forEach(([k, v]) => root.style.setProperty(k, v));
-    localStorage.setItem('theme', theme.id);
+    try { localStorage.setItem('school-game-skin', theme.id); } catch { /* 忽略 */ }
   }, [themeId]);
 
   // 开局（mode: full | three | one）

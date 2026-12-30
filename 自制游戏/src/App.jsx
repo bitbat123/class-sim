@@ -98,7 +98,10 @@ export default function App() {
     return <PlayView slug={route.rest.join('/')} onBack={() => go('browse')} />;
   }
 
-  const tab = route.tab === 'build' ? 'build' : 'browse';
+  // 之前这里只认 build/browse，导致 #/review 永远落到 browse（管理员审核界面进不去）
+  const tab = route.tab === 'build'
+    ? 'build'
+    : (route.tab === 'review' && isAdmin ? 'review' : 'browse');
 
   return (
     <div className="cg-app">

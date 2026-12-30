@@ -85,18 +85,24 @@ export const ENEMIES: EnemyDef[] = [
 
 export const ENEMY_BY_KIND = new Map(ENEMIES.map((e) => [e.kind, e]));
 
-/** 每波血量倍率 */
-export function hpScale(wave: number): number {
-  return Math.pow(1.06, wave - 1);   // 每波 +6%，保证 15 波全程可玩
+/**
+ * 每波血量倍率。
+ * 按「关卡进度」缩放：15 波时就是原来的 1.06^(wave-1)。
+ * 波次变多（现在所有关卡 ×3）后曲线不变，不会因为波数变多把怪血量指数拉爆。
+ */
+export function hpScale(wave: number, totalWaves = 15): number {
+  const total = Math.max(2, totalWaves);
+  const progress = Math.max(0, Math.min(1, (wave - 1) / (total - 1)));
+  return Math.pow(1.06, progress * 14);
 }
 
 export function makeEnemy(
   id: number, kind: EnemyKind, wave: number,
-  px: number, py: number,
+  px: number, py: number, totalWaves = 15,
 ): Enemy {
   const def = ENEMY_BY_KIND.get(kind)!;
-  const hp = Math.round(def.hp * hpScale(wave));
-  const shield = Math.round((def.shield ?? 0) * hpScale(wave));
+  const hp = Math.round(def.hp * hpScale(wave, totalWaves));
+  const shield = Math.round((def.shield ?? 0) * hpScale(wave, totalWaves));
   return {
     id,
     kind,
